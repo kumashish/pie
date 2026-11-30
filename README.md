@@ -7,8 +7,8 @@
 ### 🌐 U.S. Macro Benchmark Indices
 | Symbol | Updated | Market Regime | Fit Score | Strategy Structure | Signal Status |
 | :--- | :--- | :--- | :---: | :--- | :--- |
-| **QQQ** | Nov 28, 07:35 IST | 🟡 Iron Condor | **8.2** / 10 | `Buy QQQ 15-Jan-2027 560 Put /  Sell QQQ 15-Jan-2027 580 Put /  Sell QQQ 15-Jan-2027 690 Call /  Buy QQQ 15-Jan-2027 710 Call` | ⚡ ⚠️ Stop Loss (Nov 24, 21:34 IST) |
-| **SPY** | Nov 28, 07:35 IST | 🟡 Credit Spread | **7.7** / 10 | `Sell SPY 15-Jan-2027 775 Call /  Buy SPY 15-Jan-2027 790 Call` | ⚡ ⚠️ Stop Loss (Today, 07:35) |
+| **QQQ** | Nov 30, 14:18 IST | 🟡 Iron Condor | **9.3** / 10 | `Buy QQQ 15-Jan-2027 575 Put /  Sell QQQ 15-Jan-2027 595 Put /  Sell QQQ 15-Jan-2027 705 Call /  Buy QQQ 15-Jan-2027 725 Call` | ⚡ ⚠️ Stop Loss (Nov 24, 21:34 IST) |
+| **SPY** | Nov 30, 14:18 IST | 🟡 Iron Condor | **8.0** / 10 | `Buy SPY 15-Jan-2027 655 Put /  Sell SPY 15-Jan-2027 670 Put /  Sell SPY 15-Jan-2027 790 Call /  Buy SPY 15-Jan-2027 805 Call` | ⚡ ⚠️ Stop Loss (Today, 14:18) |
 
 ### 🌐 Indian Macro Benchmark Indices
 | Symbol | Updated | Market Regime | Fit Score | Strategy Structure | Signal Status |
