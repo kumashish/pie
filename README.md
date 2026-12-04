@@ -7,17 +7,17 @@
 ### 🌐 U.S. Macro Benchmark Indices
 | Symbol | Updated | Market Regime | Fit Score | Strategy Structure | Signal Status |
 | :--- | :--- | :--- | :---: | :--- | :--- |
-| **SPY** | Dec 03, 19:09 IST | 🟡 Iron Condor | **10.0** / 10 | `Buy SPY 15-Jan-2027 670 Put /  Sell SPY 15-Jan-2027 685 Put /  Sell SPY 15-Jan-2027 795 Call /  Buy SPY 15-Jan-2027 810 Call` | ⚡ ⚠️ Stop Loss (Yesterday, 16:32) |
-| **QQQ** | Dec 03, 19:09 IST | 🟡 Credit Spread | **7.8** / 10 | `Sell QQQ 15-Jan-2027 715 Call /  Buy QQQ 15-Jan-2027 735 Call` | ⚡ ⚠️ Stop Loss (Today, 19:09) |
+| **SPY** | Dec 04, 11:06 IST | 🟡 Iron Condor | **10.0** / 10 | `Buy SPY 15-Jan-2027 680 Put /  Sell SPY 15-Jan-2027 695 Put /  Sell SPY 15-Jan-2027 785 Call /  Buy SPY 15-Jan-2027 800 Call` | ⚡ ⚠️ Stop Loss (Dec 02, 16:32 IST) |
+| **QQQ** | Dec 04, 11:06 IST | 🟡 Iron Condor | **9.0** / 10 | `Buy QQQ 15-Jan-2027 610 Put /  Sell QQQ 15-Jan-2027 630 Put /  Sell QQQ 15-Jan-2027 710 Call /  Buy QQQ 15-Jan-2027 730 Call` | ⚡ ⚠️ Stop Loss (Today, 11:06) |
 
 ### 🌐 Indian Macro Benchmark Indices
 | Symbol | Updated | Market Regime | Fit Score | Strategy Structure | Signal Status |
 | :--- | :--- | :--- | :---: | :--- | :--- |
-| **NIFTY_FIN_SERVICE.NS** | Oct 21, 03:45 IST | 🟡 Credit Spread | **6.3** / 10 | `S1x-Nov-25900CE / B1x-Nov-26200CE` | 🟢 New |
-| **^BSESN** | Oct 21, 03:45 IST | 🟡 Broken Wing Butterfly (Credit) | **5.8** / 10 | `B1x-Dec-76200CE / S2x-Dec-77100CE / B1x-Dec-78900CE` | 🟢 New |
-| **^NSEBANK** | Oct 21, 03:45 IST | 🔴 Cash Swing Short | **5.7** / 10 | `S1x-Nov-54976.9PE` | 🟢 New |
-| **^NSEI** | Oct 21, 03:45 IST | 🟡 Credit Spread | **5.6** / 10 | `S1x-Nov-23600CE / B1x-Nov-23900CE` | 🟢 New |
-| **^NSEMDCP50** | Oct 21, 03:45 IST | 🟡 Broken Wing Butterfly (Credit) | **5.5** / 10 | `B1x-Dec-17100CE / S2x-Dec-17300CE / B1x-Dec-17700CE` | 🟢 New |
+| **FINNIFTY** | Dec 04, 11:06 IST | 🟡 Credit Spread | **8.4** / 10 | `Sell FINNIFTY 26-Jan-2027 27150 Put / Buy FINNIFTY 26-Jan-2027 26650 Put` | ⚡ ⚠️ Stop Loss (Today, 11:06) |
+| **BANKNIFTY** | Dec 04, 11:06 IST | 🟡 Credit Spread | **8.4** / 10 | `Sell BANKNIFTY 26-Jan-2027 60400 Put / Buy BANKNIFTY 26-Jan-2027 59300 Put` | ⚡ 🔴 Exit (Regime Shift) (Today, 11:06) |
+| **SENSEX** | Dec 04, 11:06 IST | 🟡 Credit Spread | **7.7** / 10 | `Sell SENSEX 15-Jan-2027 79600 Put / Buy SENSEX 15-Jan-2027 78400 Put` | ⚡ ⚠️ Stop Loss (Today, 11:06) |
+| **NIFTY 50** | Dec 04, 11:06 IST | 🟡 Credit Spread | **7.5** / 10 | `Sell NIFTY 22-Dec-2026 24900 Put / Buy NIFTY 22-Dec-2026 24500 Put` | ⚡ 🟡 Review / Roll (21 DTE First Review) (Today, 11:06) |
+| **MIDCAPNIFTY** | Dec 04, 11:06 IST | 🟡 Credit Spread | **7.3** / 10 | `Sell MIDCAPNIFTY 26-Jan-2027 16800 Put / Buy MIDCAPNIFTY 26-Jan-2027 16550 Put` | ⚡ ⚠️ Stop Loss (Today, 11:06) |
 
 ### 🎯 High-Conviction (Score ≥ 8.0/10) Strategies
 #### 🇺🇸 U.S. Stocks & ETFs
@@ -30,15 +30,47 @@
 #### 🇮🇳 Indian Equities
 | Symbol | Updated | Market Regime | Fit Score | Strategy Structure | Signal Status |
 | :--- | :--- | :--- | :---: | :--- | :--- |
-| - | - | - | - | *No high conviction setups (Score ≥ 8.0)* | - |
+| **BEL.NS** | Dec 04, 11:07 IST | 🟡 Iron Condor | **10.0** / 10 | `Buy BEL 26-Jan-2027 380 Put / Sell BEL 26-Jan-2027 390 Put / Sell BEL 26-Jan-2027 450 Call / Buy BEL 26-Jan-2027 460 Call` | ⚡ ⚠️ Stop Loss (Today, 11:07) |
+| **TITAN.NS** | Dec 04, 11:07 IST | 🟡 Iron Condor | **10.0** / 10 | `Buy TITAN 26-Jan-2027 4200 Put / Sell TITAN 26-Jan-2027 4300 Put / Sell TITAN 26-Jan-2027 4900 Call / Buy TITAN 26-Jan-2027 5000 Call` | ⚡ ⚠️ Stop Loss (Today, 11:07) |
+| **GRASIM.NS** | Dec 04, 11:07 IST | 🟡 Iron Condor | **9.9** / 10 | `Buy GRASIM 26-Jan-2027 2800 Put / Sell GRASIM 26-Jan-2027 2850 Put / Sell GRASIM 26-Jan-2027 3250 Call / Buy GRASIM 26-Jan-2027 3300 Call` | ⚡ ⚠️ Stop Loss (Today, 11:07) |
+| **INDUSINDBK.NS** | Dec 04, 11:07 IST | 🟡 Iron Condor | **9.8** / 10 | `Buy INDUSINDBK 26-Jan-2027 800 Put / Sell INDUSINDBK 26-Jan-2027 830 Put / Sell INDUSINDBK 26-Jan-2027 960 Call / Buy INDUSINDBK 26-Jan-2027 990 Call` | ⚡ ⚠️ Stop Loss (Today, 11:07) |
+| **INFY.NS** | Dec 04, 11:06 IST | 🟡 Iron Condor | **9.7** / 10 | `Buy INFY 26-Jan-2027 1000 Put / Sell INFY 26-Jan-2027 1050 Put / Sell INFY 26-Jan-2027 1250 Call / Buy INFY 26-Jan-2027 1300 Call` | ⚡ ⚠️ Stop Loss (Today, 11:06) |
+| **AXISBANK.NS** | Dec 04, 11:07 IST | 🟡 Credit Spread | **9.6** / 10 | `Sell AXISBANK 26-Jan-2027 1350 Put / Buy AXISBANK 26-Jan-2027 1300 Put` | ⚡ ⚠️ Stop Loss (Today, 11:07) |
+| **KOTAKBANK.NS** | Dec 04, 11:07 IST | 🟡 Credit Spread | **9.3** / 10 | `Sell KOTAKBANK 26-Jan-2027 495 Put / Buy KOTAKBANK 26-Jan-2027 485 Put` | ⚡ ⚠️ Stop Loss (Today, 11:07) |
+| **APOLLOHOSP.NS** | Dec 04, 11:07 IST | 🟡 Credit Spread | **9.2** / 10 | `Sell APOLLOHOSP 26-Jan-2027 8600 Put / Buy APOLLOHOSP 26-Jan-2027 8400 Put` | ⚡ ⚠️ Stop Loss (Today, 11:07) |
+| **SUNPHARMA.NS** | Dec 04, 11:07 IST | 🟡 Credit Spread | **8.9** / 10 | `Sell SUNPHARMA 26-Jan-2027 1750 Put / Buy SUNPHARMA 26-Jan-2027 1700 Put` | ⚡ ⚠️ Stop Loss (Today, 11:07) |
+| **BAJAJFINSV.NS** | Dec 04, 11:07 IST | 🟡 Iron Condor | **8.8** / 10 | `Buy BAJAJFINSV 26-Jan-2027 1600 Put / Sell BAJAJFINSV 26-Jan-2027 1650 Put / Sell BAJAJFINSV 26-Jan-2027 1950 Call / Buy BAJAJFINSV 26-Jan-2027 2000 Call` | ⚡ ⚠️ Stop Loss (Today, 11:07) |
+| **POWERGRID.NS** | Dec 04, 11:07 IST | 🟡 Iron Condor | **8.8** / 10 | `Buy POWERGRID 26-Jan-2027 240 Put / Sell POWERGRID 26-Jan-2027 245 Put / Sell POWERGRID 26-Jan-2027 285 Call / Buy POWERGRID 26-Jan-2027 290 Call` | ⚡ ⚠️ Stop Loss (Today, 11:07) |
+| **BAJFINANCE.NS** | Dec 04, 11:07 IST | 🟡 Credit Spread | **8.7** / 10 | `Sell BAJFINANCE 26-Jan-2027 1000 Put / Buy BAJFINANCE 26-Jan-2027 900 Put` | 🟢 New |
+| **EICHERMOT.NS** | Dec 04, 11:07 IST | 🟡 Credit Spread | **8.6** / 10 | `Sell EICHERMOT 26-Jan-2027 7500 Put / Buy EICHERMOT 26-Jan-2027 7300 Put` | ⚡ ⚠️ Stop Loss (Today, 11:07) |
+| **ASIANPAINT.NS** | Dec 04, 11:07 IST | 🟡 Iron Condor | **8.4** / 10 | `Buy ASIANPAINT 26-Jan-2027 2350 Put / Sell ASIANPAINT 26-Jan-2027 2400 Put / Sell ASIANPAINT 26-Jan-2027 2800 Call / Buy ASIANPAINT 26-Jan-2027 2850 Call` | ⚡ ⚠️ Stop Loss (Today, 11:07) |
+| **MARUTI.NS** | Dec 04, 11:07 IST | 🟡 Iron Condor | **8.3** / 10 | `Buy MARUTI 26-Jan-2027 12200 Put / Sell MARUTI 26-Jan-2027 12600 Put / Sell MARUTI 26-Jan-2027 14600 Call / Buy MARUTI 26-Jan-2027 15000 Call` | ⚡ ⚠️ Stop Loss (Today, 11:07) |
+| **HDFCLIFE.NS** | Dec 04, 11:07 IST | 🟡 Iron Condor | **8.3** / 10 | `Buy HDFCLIFE 26-Jan-2027 525 Put / Sell HDFCLIFE 26-Jan-2027 540 Put / Sell HDFCLIFE 26-Jan-2027 620 Call / Buy HDFCLIFE 26-Jan-2027 635 Call` | ⚡ ⚠️ Stop Loss (Today, 11:07) |
+| **BHARTIARTL.NS** | Dec 04, 11:07 IST | 🟡 Credit Spread | **8.2** / 10 | `Sell BHARTIARTL 26-Jan-2027 1900 Put / Buy BHARTIARTL 26-Jan-2027 1850 Put` | ⚡ ⚠️ Stop Loss (Today, 11:07) |
+| **TECHM.NS** | Dec 04, 11:07 IST | 🟡 Credit Spread | **8.2** / 10 | `Sell TECHM 26-Jan-2027 855 Put / Buy TECHM 26-Jan-2027 830 Put` | ⚡ ⚠️ Stop Loss (Today, 11:07) |
+| **HINDALCO.NS** | Dec 04, 11:07 IST | 🟡 Credit Spread | **8.2** / 10 | `Sell HINDALCO 26-Jan-2027 970 Call / Buy HINDALCO 26-Jan-2027 995 Call` | ⚡ ⚠️ Stop Loss (Today, 11:07) |
+| **SHRIRAMFIN.NS** | Dec 04, 11:07 IST | 🟡 Credit Spread | **8.1** / 10 | `Sell SHRIRAMFIN 26-Jan-2027 975 Call / Buy SHRIRAMFIN 26-Jan-2027 1005 Call` | ⚡ ⚠️ Stop Loss (Today, 11:07) |
+| **WIPRO.NS** | Dec 04, 11:06 IST | 🟡 Iron Condor | **8.0** / 10 | `Buy WIPRO 26-Jan-2027 170 Put / Sell WIPRO 26-Jan-2027 175 Put / Sell WIPRO 26-Jan-2027 205 Call / Buy WIPRO 26-Jan-2027 210 Call` | ⚡ ⚠️ Stop Loss (Today, 11:06) |
+| **DRREDDY.NS** | Dec 04, 11:07 IST | 🟡 Credit Spread | **8.0** / 10 | `Sell DRREDDY 26-Jan-2027 1300 Put / Buy DRREDDY 26-Jan-2027 1200 Put` | 🟢 New |
 
 > 📜 **[View All Active & Range Trades (Score < 8.0) ➔](reports/market/all_trades.md)**
+
+
+### ⚡ Recently Closed / Exit Signals (Last 5)
+| Symbol | Updated | Market Regime | Fit Score | Strategy Structure | Signal Status |
+| :--- | :--- | :--- | :---: | :--- | :--- |
+| ICICIBANK.NS | Dec 04, 11:06 IST | 🟡 Credit Spread   | 10.0/10   | Sell ICICIBANK 26-Jan-2027 1550 Put /  Buy ICICIBANK 26-Jan-2027 1500 Put | 🔴 Exit (Regime Shift) (Today, 11:06) |
+| SBIN.NS   | Dec 04, 11:06 IST | 🟡 Credit Spread   | 9.4/10    | Sell SBIN 26-Jan-2027 1050 Put /  Buy SBIN 26-Jan-2027 1000 Put | 🔴 Exit (Regime Shift) (Today, 11:06) |
+| HDFCBANK.NS | Dec 04, 11:06 IST | 🟡 Iron Condor     | 8.2/10    | Buy HDFCBANK 26-Jan-2027 785 Put /  Sell HDFCBANK 26-Jan-2027 805 Put /  Sell HDFCBANK 26-Jan-2027 925 Call /  Buy HDFCBANK 26-Jan-2027 945 Call | 🔴 Exit (Regime Shift) (Today, 11:06) |
+| TCS.NS    | Dec 04, 11:06 IST | 🟡 Iron Condor     | 7.8/10    | Buy TCS 26-Jan-2027 2250 Put /  Sell TCS 26-Jan-2027 2350 Put /  Sell TCS 26-Jan-2027 2750 Call /  Buy TCS 26-Jan-2027 2850 Call | 🔴 Exit (Regime Shift) (Today, 11:06) |
+
+<a href="reports/market/closed_trades.md" target="_blank">📜 View Full Closed Trade History ➔</a>
 
 
 ### 📈 Signal Performance & Win-Rate Analytics
 | Total Signals | Active Signals | Closed Trades | Win Rate | Avg Return | Cumulative Return | Max Drawdown |
 | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| 131 | 127 | 4 | **0.0%** | +0.0% | **+0.0%** | 0.0% |
+| 135 | 126 | 9 | **0.0%** | +0.0% | **+0.0%** | 0.0% |
 <!-- MARKET-SNAPSHOT-END -->
 
 [![🇮🇳 Indian Market Dashboard](https://img.shields.io/badge/Market-🇮🇳_India_NSE/BSE-orange?style=for-the-badge)](README_INDIA.md)

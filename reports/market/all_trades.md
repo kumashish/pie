@@ -57,49 +57,28 @@
 ### 🇮🇳 Indian Equities
 | Symbol | Updated | Market Regime | Fit Score | Strategy Structure | Signal Status |
 | :--- | :--- | :--- | :---: | :--- | :--- |
-| SHRIRAMFIN.NS | Oct 14, 03:45 IST | 🟡 Iron Condor     | 7.8/10    | B1x-Nov-880PE / S1x-Nov-910PE / S1x-Nov-1000CE / B1x-Nov-1030CE | New                    |
-| TECHM.NS  | Oct 14, 03:45 IST | 🟡 Iron Condor     | 7.6/10    | B1x-Nov-1400PE / S1x-Nov-1450PE / S1x-Nov-1650CE / B1x-Nov-1700CE | New                    |
-| BAJAJ-AUTO.NS | Oct 14, 03:45 IST | 🟡 Iron Condor     | 7.4/10    | B1x-Nov-9600PE / S1x-Nov-9800PE / S1x-Nov-11000CE / B1x-Nov-11200CE | New                    |
+| HEROMOTOCO.NS | Dec 04, 11:07 IST | 🟡 Iron Condor     | 8.0/10    | Buy HEROMOTOCO 26-Jan-2027 4700 Put /  Sell HEROMOTOCO 26-Jan-2027 4900 Put /  Sell HEROMOTOCO 26-Jan-2027 5700 Call /  Buy HEROMOTOCO 26-Jan-2027 5900 Call | ⚠️ Stop Loss (Today, 11:07) |
+| LT.NS     | Dec 04, 11:07 IST | 🟡 Credit Spread   | 8.0/10    | Sell LT 26-Jan-2027 3850 Put /  Buy LT 26-Jan-2027 3800 Put | ⚠️ Stop Loss (Today, 11:07) |
+| M&M.NS    | Dec 04, 11:07 IST | 🟡 Ratio Put Spread | 7.9/10    | Buy M&M 26-Jan-2027 3400 Put /  Sell 2x M&M 26-Jan-2027 3150 Put | New                    |
+| HINDUNILVR.NS | Dec 04, 11:07 IST | 🟡 Iron Condor     | 7.9/10    | Buy HINDUNILVR 26-Jan-2027 2000 Put /  Sell HINDUNILVR 26-Jan-2027 2050 Put /  Sell HINDUNILVR 26-Jan-2027 2350 Call /  Buy HINDUNILVR 26-Jan-2027 2400 Call | ⚠️ Stop Loss (Today, 11:07) |
+| JSWSTEEL.NS | Dec 04, 11:07 IST | 🟡 Broken Wing Butterfly (Credit) | 7.7/10    | Buy JSWSTEEL 26-Jan-2027 1150 Put /  Sell 2x JSWSTEEL 26-Jan-2027 1250 Put /  Buy JSWSTEEL 26-Jan-2027 1300 Put | ⚠️ Stop Loss (Today, 11:07) |
+| SBILIFE.NS | Dec 04, 11:07 IST | 🟡 Iron Condor     | 7.6/10    | Buy SBILIFE 26-Jan-2027 1650 Put /  Sell SBILIFE 26-Jan-2027 1700 Put /  Sell SBILIFE 26-Jan-2027 2000 Call /  Buy SBILIFE 26-Jan-2027 2050 Call | ⚠️ Stop Loss (Today, 11:07) |
+| TATASTEEL.NS | Dec 04, 11:07 IST | 🟡 Credit Spread   | 7.4/10    | Sell TATASTEEL 26-Jan-2027 170 Call /  Buy TATASTEEL 26-Jan-2027 175 Call | ⚠️ Stop Loss (Today, 11:07) |
 | DIVISLAB.NS | Oct 19, 03:45 IST | 🟡 Iron Condor     | 7.4/10    | B1x-Nov-8400PE / S1x-Nov-8600PE / S1x-Nov-9400CE / B1x-Nov-9600CE | New                    |
-| TITAN.NS  | Oct 14, 03:45 IST | 🟡 Iron Condor     | 7.2/10    | B1x-Nov-4150PE / S1x-Nov-4250PE / S1x-Nov-4650CE / B1x-Nov-4750CE | New                    |
-| GRASIM.NS | Oct 14, 03:45 IST | 🟡 Iron Condor     | 7.2/10    | B1x-Nov-2700PE / S1x-Nov-2750PE / S1x-Nov-3050CE / B1x-Nov-3100CE | New                    |
-| MARUTI.NS | Oct 14, 03:45 IST | 🟡 Credit Spread   | 6.8/10    | S1x-Nov-11800CE / B1x-Nov-12000CE | New                    |
-| HEROMOTOCO.NS | Oct 14, 03:45 IST | 🟡 Credit Spread   | 6.7/10    | S1x-Nov-5200CE / B1x-Nov-5300CE | New                    |
-| APOLLOHOSP.NS | Oct 14, 03:45 IST | 🟡 Iron Condor     | 6.7/10    | B1x-Nov-7200PE / S1x-Nov-7400PE / S1x-Nov-8200CE / B1x-Nov-8400CE | New                    |
-| HINDALCO.NS | Oct 14, 03:45 IST | 🟡 Iron Condor     | 6.7/10    | B1x-Nov-830PE / S1x-Nov-850PE / S1x-Nov-940CE / B1x-Nov-960CE | New                    |
-| KOTAKBANK.NS | Oct 14, 03:45 IST | 🟡 Protected Future | 6.7/10    | B1x-Nov-443.5CE / B1x-Nov-425PE | New                    |
-| TRENT.NS  | Oct 14, 03:45 IST | 🟡 Iron Condor     | 6.3/10    | B1x-Nov-2750PE / S1x-Nov-2850PE / S1x-Nov-3150CE / B1x-Nov-3250CE | New                    |
-| ADANIENT.NS | Oct 14, 03:45 IST | 🟡 Credit Spread   | 6.2/10    | S1x-Nov-2850CE / B1x-Nov-2950CE | New                    |
-| SUNPHARMA.NS | Oct 14, 03:45 IST | 🟡 Iron Condor     | 6.1/10    | B1x-Nov-1600PE / S1x-Nov-1650PE / S1x-Nov-1850CE / B1x-Nov-1900CE | New                    |
-| POWERGRID.NS | Oct 14, 03:45 IST | 🟡 Credit Spread   | 6.1/10    | S1x-Nov-260CE / B1x-Nov-265CE | New                    |
-| ONGC.NS   | Oct 14, 03:45 IST | 🟡 Credit Spread   | 6.0/10    | S1x-Nov-235CE / B1x-Nov-240CE | New                    |
-| SBILIFE.NS | Oct 14, 03:45 IST | 🟡 Credit Spread   | 6.0/10    | S1x-Nov-1750CE / B1x-Nov-1800CE | New                    |
-| ADANIPORTS.NS | Oct 14, 03:45 IST | 🟡 Iron Condor     | 6.0/10    | B1x-Nov-1600PE / S1x-Nov-1650PE / S1x-Nov-1850CE / B1x-Nov-1900CE | New                    |
-| LT.NS     | Oct 14, 03:45 IST | 🔴 Put Debit Spread | 6.0/10    | B1x-Nov-3650PE / S1x-Nov-3500PE | New                    |
-| DRREDDY.NS | Oct 19, 03:45 IST | 🟡 Iron Condor     | 6.0/10    | B1x-Nov-1000PE / S1x-Nov-1100PE / S1x-Nov-1300CE / B1x-Nov-1400CE | New                    |
-| RELIANCE.NS | Oct 14, 03:45 IST | 🔴 Put Debit Spread | 5.9/10    | B1x-Nov-1150PE / S1x-Nov-1100PE | New                    |
-| M&M.NS    | Oct 14, 03:45 IST | 🟡 Credit Spread   | 5.8/10    | S1x-Nov-3000CE / B1x-Nov-3050CE | New                    |
-| HCLTECH.NS | Oct 14, 03:45 IST | 🟡 Iron Condor     | 5.8/10    | B1x-Nov-1250PE / S1x-Nov-1300PE / S1x-Nov-1400CE / B1x-Nov-1450CE | New                    |
-| NTPC.NS   | Oct 14, 03:45 IST | 🔴 Put Debit Spread | 5.8/10    | B1x-Nov-310PE / S1x-Nov-300PE | New                    |
-| BHARTIARTL.NS | Oct 14, 03:45 IST | 🔴 Cash Swing Short | 5.7/10    | S1x-Nov-1804.2PE  | New                    |
-| HDFCBANK.NS | Oct 14, 03:45 IST | 🔴 Cash Swing Short | 5.7/10    | S1x-Nov-714.2PE   | New                    |
-| ITC.NS    | Oct 14, 03:45 IST | 🔴 Cash Swing Short | 5.7/10    | S1x-Nov-260.5PE   | New                    |
-| TATASTEEL.NS | Oct 14, 03:45 IST | 🔴 Cash Swing Short | 5.7/10    | S1x-Nov-175.2PE   | New                    |
-| CIPLA.NS  | Oct 14, 03:45 IST | 🟡 Credit Spread   | 5.6/10    | S1x-Nov-1350CE / B1x-Nov-1400CE | New                    |
-| ULTRACEMCO.NS | Oct 14, 03:45 IST | 🔴 Cash Swing Short | 5.4/10    | S1x-Nov-10823PE   | New                    |
+| ULTRACEMCO.NS | Dec 04, 11:07 IST | 🟡 Credit Spread   | 7.3/10    | Sell ULTRACEMCO 26-Jan-2027 11000 Put /  Buy ULTRACEMCO 26-Jan-2027 10500 Put | ⚠️ Stop Loss (Today, 11:07) |
+| RELIANCE.NS | Dec 04, 11:06 IST | 🟡 Broken Wing Butterfly (Credit) | 7.0/10    | Buy RELIANCE 26-Jan-2027 1200 Put /  Sell 2x RELIANCE 26-Jan-2027 1300 Put /  Buy RELIANCE 26-Jan-2027 1350 Put | ⚠️ Stop Loss (Today, 11:06) |
+| NTPC.NS   | Dec 04, 11:07 IST | 🟡 Credit Spread   | 7.0/10    | Sell NTPC 26-Jan-2027 350 Call /  Buy NTPC 26-Jan-2027 355 Call | ⚠️ Stop Loss (Today, 11:07) |
+| ADANIPORTS.NS | Dec 04, 11:07 IST | 🟡 Credit Spread   | 7.0/10    | Sell ADANIPORTS 26-Jan-2027 1750 Put /  Buy ADANIPORTS 26-Jan-2027 1700 Put | ⚠️ Stop Loss (Today, 11:07) |
+| HCLTECH.NS | Dec 04, 11:07 IST | 🟡 Credit Spread   | 7.0/10    | Sell HCLTECH 26-Jan-2027 1350 Put /  Buy HCLTECH 26-Jan-2027 1300 Put | ⚠️ Stop Loss (Today, 11:07) |
+| BAJAJ-AUTO.NS | Dec 04, 11:07 IST | 🟡 Credit Spread   | 6.9/10    | Sell BAJAJ-AUTO 26-Jan-2027 10800 Call /  Buy BAJAJ-AUTO 26-Jan-2027 11000 Call | ⚠️ Stop Loss (Today, 11:07) |
+| JIOFIN.NS | Dec 04, 11:07 IST | 🟡 Credit Spread   | 6.9/10    | Sell JIOFIN 26-Jan-2027 230 Call /  Buy JIOFIN 26-Jan-2027 235 Call | ⚠️ Stop Loss (Today, 11:07) |
+| ADANIENT.NS | Dec 04, 11:07 IST | 🟡 Broken Wing Butterfly (Credit) | 6.8/10    | Buy ADANIENT 26-Jan-2027 2700 Call /  Sell 2x ADANIENT 26-Jan-2027 2750 Call /  Buy ADANIENT 26-Jan-2027 2850 Call | ⚠️ Stop Loss (Today, 11:07) |
+| CIPLA.NS  | Dec 04, 11:07 IST | 🟡 Credit Spread   | 6.8/10    | Sell CIPLA 26-Jan-2027 1350 Put /  Buy CIPLA 26-Jan-2027 1300 Put | ⚠️ Stop Loss (Today, 11:07) |
+| TATACONSUM.NS | Dec 04, 11:07 IST | 🟡 Credit Spread   | 6.7/10    | Sell TATACONSUM 26-Jan-2027 1000 Put /  Buy TATACONSUM 26-Jan-2027 950 Put | ⚠️ Stop Loss (Today, 11:07) |
+| ITC.NS    | Dec 04, 11:07 IST | 🟡 Iron Condor     | 6.6/10    | Buy ITC 26-Jan-2027 275 Put /  Sell ITC 26-Jan-2027 280 Put /  Sell ITC 26-Jan-2027 320 Call /  Buy ITC 26-Jan-2027 325 Call | ⚠️ Stop Loss (Today, 11:07) |
+| TRENT.NS  | Dec 04, 11:07 IST | 🟡 Broken Wing Butterfly (Credit) | 6.5/10    | Buy TRENT 26-Jan-2027 3000 Put /  Sell 2x TRENT 26-Jan-2027 3200 Put /  Buy TRENT 26-Jan-2027 3300 Put | ⚠️ Stop Loss (Today, 11:07) |
+| ONGC.NS   | Dec 04, 11:07 IST | 🟡 Credit Spread   | 6.4/10    | Sell ONGC 26-Jan-2027 235 Call /  Buy ONGC 26-Jan-2027 240 Call | ⚠️ Stop Loss (Today, 11:07) |
+| COALINDIA.NS | Dec 04, 11:07 IST | 🟡 Credit Spread   | 6.4/10    | Sell COALINDIA 26-Jan-2027 420 Call /  Buy COALINDIA 26-Jan-2027 430 Call | ⚠️ Stop Loss (Today, 11:07) |
+| NESTLEIND.NS | Dec 04, 11:07 IST | 🟡 Iron Condor     | 6.4/10    | Buy NESTLEIND 26-Jan-2027 1150 Put /  Sell NESTLEIND 26-Jan-2027 1200 Put /  Sell NESTLEIND 26-Jan-2027 1400 Call /  Buy NESTLEIND 26-Jan-2027 1450 Call | ⚠️ Stop Loss (Today, 11:07) |
 | BPCL.NS   | Oct 14, 03:45 IST | 🟡 Iron Condor     | 5.4/10    | B1x-Nov-265PE / S1x-Nov-270PE / S1x-Nov-300CE / B1x-Nov-305CE | New                    |
-| EICHERMOT.NS | Oct 14, 03:45 IST | 🟡 Iron Condor     | 5.4/10    | B1x-Nov-6700PE / S1x-Nov-6800PE / S1x-Nov-7400CE / B1x-Nov-7500CE | New                    |
-| BAJAJFINSV.NS | Oct 14, 03:45 IST | 🔴 Cash Swing Short | 5.3/10    | S1x-Nov-1731.8PE  | New                    |
-| BEL.NS    | Oct 14, 03:45 IST | 🔴 Cash Swing Short | 5.2/10    | S1x-Nov-381.7PE   | New                    |
 | BRITANNIA.NS | Oct 14, 03:45 IST | 🔴 Cash Swing Short | 5.2/10    | S1x-Nov-4846.8PE  | New                    |
-| HINDUNILVR.NS | Oct 14, 03:45 IST | 🔴 Cash Swing Short | 5.2/10    | S1x-Nov-1887.7PE  | New                    |
-| SBIN.NS   | Oct 14, 03:45 IST | 🟡 Credit Spread   | 5.1/10    | S1x-Nov-995CE / B1x-Nov-1010CE | New                    |
-| COALINDIA.NS | Oct 14, 03:45 IST | 🔴 Cash Swing Short | 5.0/10    | S1x-Nov-416.1PE   | New                    |
-| HDFCLIFE.NS | Oct 14, 03:45 IST | 🔴 Cash Swing Short | 5.0/10    | S1x-Nov-552PE     | New                    |
-| WIPRO.NS  | Oct 14, 03:45 IST | 🔴 Cash Swing Short | 5.0/10    | S1x-Nov-170.6PE   | New                    |
-| JSWSTEEL.NS | Oct 14, 03:45 IST | 🟡 Iron Condor     | 5.0/10    | B1x-Nov-1050PE / S1x-Nov-1100PE / S1x-Nov-1200CE / B1x-Nov-1250CE | New                    |
-| TCS.NS    | Oct 14, 03:45 IST | 🔴 Cash Swing Short | 4.9/10    | S1x-Nov-2318.2PE  | New                    |
-| AXISBANK.NS | Oct 19, 03:45 IST | 🟡 Credit Spread   | 4.8/10    | S1x-Nov-1300CE / B1x-Nov-1350CE | New                    |
-| INFY.NS   | Oct 14, 03:45 IST | 🔴 Cash Swing Short | 4.8/10    | S1x-Nov-1088.2PE  | New                    |
-| ICICIBANK.NS | Oct 14, 03:45 IST | 🟡 Iron Condor     | 4.4/10    | B1x-Nov-1250PE / S1x-Nov-1300PE / S1x-Nov-1400CE / B1x-Nov-1450CE | New                    |
-| NESTLEIND.NS | Oct 14, 03:45 IST | 🟢 Cash Swing Long | 4.3/10    | B1x-Nov-1370.8CE  | New                    |
