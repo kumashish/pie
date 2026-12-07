@@ -57,28 +57,28 @@
 ### 🇮🇳 Indian Equities
 | Symbol | Updated | Market Regime | Fit Score | Strategy Structure | Signal Status |
 | :--- | :--- | :--- | :---: | :--- | :--- |
-| HEROMOTOCO.NS | Dec 04, 11:07 IST | 🟡 Iron Condor     | 8.0/10    | Buy HEROMOTOCO 26-Jan-2027 4700 Put /  Sell HEROMOTOCO 26-Jan-2027 4900 Put /  Sell HEROMOTOCO 26-Jan-2027 5700 Call /  Buy HEROMOTOCO 26-Jan-2027 5900 Call | ⚠️ Stop Loss (Yesterday, 11:07) |
-| LT.NS     | Dec 04, 11:07 IST | 🟡 Credit Spread   | 8.0/10    | Sell LT 26-Jan-2027 3850 Put /  Buy LT 26-Jan-2027 3800 Put | ⚠️ Stop Loss (Yesterday, 11:07) |
+| HEROMOTOCO.NS | Dec 04, 11:07 IST | 🟡 Iron Condor     | 8.0/10    | Buy HEROMOTOCO 26-Jan-2027 4700 Put /  Sell HEROMOTOCO 26-Jan-2027 4900 Put /  Sell HEROMOTOCO 26-Jan-2027 5700 Call /  Buy HEROMOTOCO 26-Jan-2027 5900 Call | ⚠️ Stop Loss (Dec 04, 11:07 IST) |
+| LT.NS     | Dec 04, 11:07 IST | 🟡 Credit Spread   | 8.0/10    | Sell LT 26-Jan-2027 3850 Put /  Buy LT 26-Jan-2027 3800 Put | ⚠️ Stop Loss (Dec 04, 11:07 IST) |
 | M&M.NS    | Dec 04, 11:07 IST | 🟡 Ratio Put Spread | 7.9/10    | Buy M&M 26-Jan-2027 3400 Put /  Sell 2x M&M 26-Jan-2027 3150 Put | New                    |
-| HINDUNILVR.NS | Dec 04, 11:07 IST | 🟡 Iron Condor     | 7.9/10    | Buy HINDUNILVR 26-Jan-2027 2000 Put /  Sell HINDUNILVR 26-Jan-2027 2050 Put /  Sell HINDUNILVR 26-Jan-2027 2350 Call /  Buy HINDUNILVR 26-Jan-2027 2400 Call | ⚠️ Stop Loss (Yesterday, 11:07) |
-| JSWSTEEL.NS | Dec 04, 11:07 IST | 🟡 Broken Wing Butterfly (Credit) | 7.7/10    | Buy JSWSTEEL 26-Jan-2027 1150 Put /  Sell 2x JSWSTEEL 26-Jan-2027 1250 Put /  Buy JSWSTEEL 26-Jan-2027 1300 Put | ⚠️ Stop Loss (Yesterday, 11:07) |
-| SBILIFE.NS | Dec 04, 11:07 IST | 🟡 Iron Condor     | 7.6/10    | Buy SBILIFE 26-Jan-2027 1650 Put /  Sell SBILIFE 26-Jan-2027 1700 Put /  Sell SBILIFE 26-Jan-2027 2000 Call /  Buy SBILIFE 26-Jan-2027 2050 Call | ⚠️ Stop Loss (Yesterday, 11:07) |
-| TATASTEEL.NS | Dec 04, 11:07 IST | 🟡 Credit Spread   | 7.4/10    | Sell TATASTEEL 26-Jan-2027 170 Call /  Buy TATASTEEL 26-Jan-2027 175 Call | ⚠️ Stop Loss (Yesterday, 11:07) |
+| HINDUNILVR.NS | Dec 04, 11:07 IST | 🟡 Iron Condor     | 7.9/10    | Buy HINDUNILVR 26-Jan-2027 2000 Put /  Sell HINDUNILVR 26-Jan-2027 2050 Put /  Sell HINDUNILVR 26-Jan-2027 2350 Call /  Buy HINDUNILVR 26-Jan-2027 2400 Call | ⚠️ Stop Loss (Dec 04, 11:07 IST) |
+| JSWSTEEL.NS | Dec 04, 11:07 IST | 🟡 Broken Wing Butterfly (Credit) | 7.7/10    | Buy JSWSTEEL 26-Jan-2027 1150 Put /  Sell 2x JSWSTEEL 26-Jan-2027 1250 Put /  Buy JSWSTEEL 26-Jan-2027 1300 Put | ⚠️ Stop Loss (Dec 04, 11:07 IST) |
+| SBILIFE.NS | Dec 04, 11:07 IST | 🟡 Iron Condor     | 7.6/10    | Buy SBILIFE 26-Jan-2027 1650 Put /  Sell SBILIFE 26-Jan-2027 1700 Put /  Sell SBILIFE 26-Jan-2027 2000 Call /  Buy SBILIFE 26-Jan-2027 2050 Call | ⚠️ Stop Loss (Dec 04, 11:07 IST) |
+| TATASTEEL.NS | Dec 04, 11:07 IST | 🟡 Credit Spread   | 7.4/10    | Sell TATASTEEL 26-Jan-2027 170 Call /  Buy TATASTEEL 26-Jan-2027 175 Call | ⚠️ Stop Loss (Dec 04, 11:07 IST) |
 | DIVISLAB.NS | Oct 19, 03:45 IST | 🟡 Iron Condor     | 7.4/10    | B1x-Nov-8400PE / S1x-Nov-8600PE / S1x-Nov-9400CE / B1x-Nov-9600CE | New                    |
-| ULTRACEMCO.NS | Dec 04, 11:07 IST | 🟡 Credit Spread   | 7.3/10    | Sell ULTRACEMCO 26-Jan-2027 11000 Put /  Buy ULTRACEMCO 26-Jan-2027 10500 Put | ⚠️ Stop Loss (Yesterday, 11:07) |
-| RELIANCE.NS | Dec 04, 11:06 IST | 🟡 Broken Wing Butterfly (Credit) | 7.0/10    | Buy RELIANCE 26-Jan-2027 1200 Put /  Sell 2x RELIANCE 26-Jan-2027 1300 Put /  Buy RELIANCE 26-Jan-2027 1350 Put | ⚠️ Stop Loss (Yesterday, 11:06) |
-| NTPC.NS   | Dec 04, 11:07 IST | 🟡 Credit Spread   | 7.0/10    | Sell NTPC 26-Jan-2027 350 Call /  Buy NTPC 26-Jan-2027 355 Call | ⚠️ Stop Loss (Yesterday, 11:07) |
-| ADANIPORTS.NS | Dec 04, 11:07 IST | 🟡 Credit Spread   | 7.0/10    | Sell ADANIPORTS 26-Jan-2027 1750 Put /  Buy ADANIPORTS 26-Jan-2027 1700 Put | ⚠️ Stop Loss (Yesterday, 11:07) |
-| HCLTECH.NS | Dec 04, 11:07 IST | 🟡 Credit Spread   | 7.0/10    | Sell HCLTECH 26-Jan-2027 1350 Put /  Buy HCLTECH 26-Jan-2027 1300 Put | ⚠️ Stop Loss (Yesterday, 11:07) |
-| BAJAJ-AUTO.NS | Dec 04, 11:07 IST | 🟡 Credit Spread   | 6.9/10    | Sell BAJAJ-AUTO 26-Jan-2027 10800 Call /  Buy BAJAJ-AUTO 26-Jan-2027 11000 Call | ⚠️ Stop Loss (Yesterday, 11:07) |
-| JIOFIN.NS | Dec 04, 11:07 IST | 🟡 Credit Spread   | 6.9/10    | Sell JIOFIN 26-Jan-2027 230 Call /  Buy JIOFIN 26-Jan-2027 235 Call | ⚠️ Stop Loss (Yesterday, 11:07) |
-| ADANIENT.NS | Dec 04, 11:07 IST | 🟡 Broken Wing Butterfly (Credit) | 6.8/10    | Buy ADANIENT 26-Jan-2027 2700 Call /  Sell 2x ADANIENT 26-Jan-2027 2750 Call /  Buy ADANIENT 26-Jan-2027 2850 Call | ⚠️ Stop Loss (Yesterday, 11:07) |
-| CIPLA.NS  | Dec 04, 11:07 IST | 🟡 Credit Spread   | 6.8/10    | Sell CIPLA 26-Jan-2027 1350 Put /  Buy CIPLA 26-Jan-2027 1300 Put | ⚠️ Stop Loss (Yesterday, 11:07) |
-| TATACONSUM.NS | Dec 04, 11:07 IST | 🟡 Credit Spread   | 6.7/10    | Sell TATACONSUM 26-Jan-2027 1000 Put /  Buy TATACONSUM 26-Jan-2027 950 Put | ⚠️ Stop Loss (Yesterday, 11:07) |
-| ITC.NS    | Dec 04, 11:07 IST | 🟡 Iron Condor     | 6.6/10    | Buy ITC 26-Jan-2027 275 Put /  Sell ITC 26-Jan-2027 280 Put /  Sell ITC 26-Jan-2027 320 Call /  Buy ITC 26-Jan-2027 325 Call | ⚠️ Stop Loss (Yesterday, 11:07) |
-| TRENT.NS  | Dec 04, 11:07 IST | 🟡 Broken Wing Butterfly (Credit) | 6.5/10    | Buy TRENT 26-Jan-2027 3000 Put /  Sell 2x TRENT 26-Jan-2027 3200 Put /  Buy TRENT 26-Jan-2027 3300 Put | ⚠️ Stop Loss (Yesterday, 11:07) |
-| ONGC.NS   | Dec 04, 11:07 IST | 🟡 Credit Spread   | 6.4/10    | Sell ONGC 26-Jan-2027 235 Call /  Buy ONGC 26-Jan-2027 240 Call | ⚠️ Stop Loss (Yesterday, 11:07) |
-| COALINDIA.NS | Dec 04, 11:07 IST | 🟡 Credit Spread   | 6.4/10    | Sell COALINDIA 26-Jan-2027 420 Call /  Buy COALINDIA 26-Jan-2027 430 Call | ⚠️ Stop Loss (Yesterday, 11:07) |
-| NESTLEIND.NS | Dec 04, 11:07 IST | 🟡 Iron Condor     | 6.4/10    | Buy NESTLEIND 26-Jan-2027 1150 Put /  Sell NESTLEIND 26-Jan-2027 1200 Put /  Sell NESTLEIND 26-Jan-2027 1400 Call /  Buy NESTLEIND 26-Jan-2027 1450 Call | ⚠️ Stop Loss (Yesterday, 11:07) |
+| ULTRACEMCO.NS | Dec 04, 11:07 IST | 🟡 Credit Spread   | 7.3/10    | Sell ULTRACEMCO 26-Jan-2027 11000 Put /  Buy ULTRACEMCO 26-Jan-2027 10500 Put | ⚠️ Stop Loss (Dec 04, 11:07 IST) |
+| RELIANCE.NS | Dec 04, 11:06 IST | 🟡 Broken Wing Butterfly (Credit) | 7.0/10    | Buy RELIANCE 26-Jan-2027 1200 Put /  Sell 2x RELIANCE 26-Jan-2027 1300 Put /  Buy RELIANCE 26-Jan-2027 1350 Put | ⚠️ Stop Loss (Dec 04, 11:06 IST) |
+| NTPC.NS   | Dec 04, 11:07 IST | 🟡 Credit Spread   | 7.0/10    | Sell NTPC 26-Jan-2027 350 Call /  Buy NTPC 26-Jan-2027 355 Call | ⚠️ Stop Loss (Dec 04, 11:07 IST) |
+| ADANIPORTS.NS | Dec 04, 11:07 IST | 🟡 Credit Spread   | 7.0/10    | Sell ADANIPORTS 26-Jan-2027 1750 Put /  Buy ADANIPORTS 26-Jan-2027 1700 Put | ⚠️ Stop Loss (Dec 04, 11:07 IST) |
+| HCLTECH.NS | Dec 04, 11:07 IST | 🟡 Credit Spread   | 7.0/10    | Sell HCLTECH 26-Jan-2027 1350 Put /  Buy HCLTECH 26-Jan-2027 1300 Put | ⚠️ Stop Loss (Dec 04, 11:07 IST) |
+| BAJAJ-AUTO.NS | Dec 04, 11:07 IST | 🟡 Credit Spread   | 6.9/10    | Sell BAJAJ-AUTO 26-Jan-2027 10800 Call /  Buy BAJAJ-AUTO 26-Jan-2027 11000 Call | ⚠️ Stop Loss (Dec 04, 11:07 IST) |
+| JIOFIN.NS | Dec 04, 11:07 IST | 🟡 Credit Spread   | 6.9/10    | Sell JIOFIN 26-Jan-2027 230 Call /  Buy JIOFIN 26-Jan-2027 235 Call | ⚠️ Stop Loss (Dec 04, 11:07 IST) |
+| ADANIENT.NS | Dec 04, 11:07 IST | 🟡 Broken Wing Butterfly (Credit) | 6.8/10    | Buy ADANIENT 26-Jan-2027 2700 Call /  Sell 2x ADANIENT 26-Jan-2027 2750 Call /  Buy ADANIENT 26-Jan-2027 2850 Call | ⚠️ Stop Loss (Dec 04, 11:07 IST) |
+| CIPLA.NS  | Dec 04, 11:07 IST | 🟡 Credit Spread   | 6.8/10    | Sell CIPLA 26-Jan-2027 1350 Put /  Buy CIPLA 26-Jan-2027 1300 Put | ⚠️ Stop Loss (Dec 04, 11:07 IST) |
+| TATACONSUM.NS | Dec 04, 11:07 IST | 🟡 Credit Spread   | 6.7/10    | Sell TATACONSUM 26-Jan-2027 1000 Put /  Buy TATACONSUM 26-Jan-2027 950 Put | ⚠️ Stop Loss (Dec 04, 11:07 IST) |
+| ITC.NS    | Dec 04, 11:07 IST | 🟡 Iron Condor     | 6.6/10    | Buy ITC 26-Jan-2027 275 Put /  Sell ITC 26-Jan-2027 280 Put /  Sell ITC 26-Jan-2027 320 Call /  Buy ITC 26-Jan-2027 325 Call | ⚠️ Stop Loss (Dec 04, 11:07 IST) |
+| TRENT.NS  | Dec 04, 11:07 IST | 🟡 Broken Wing Butterfly (Credit) | 6.5/10    | Buy TRENT 26-Jan-2027 3000 Put /  Sell 2x TRENT 26-Jan-2027 3200 Put /  Buy TRENT 26-Jan-2027 3300 Put | ⚠️ Stop Loss (Dec 04, 11:07 IST) |
+| ONGC.NS   | Dec 04, 11:07 IST | 🟡 Credit Spread   | 6.4/10    | Sell ONGC 26-Jan-2027 235 Call /  Buy ONGC 26-Jan-2027 240 Call | ⚠️ Stop Loss (Dec 04, 11:07 IST) |
+| COALINDIA.NS | Dec 04, 11:07 IST | 🟡 Credit Spread   | 6.4/10    | Sell COALINDIA 26-Jan-2027 420 Call /  Buy COALINDIA 26-Jan-2027 430 Call | ⚠️ Stop Loss (Dec 04, 11:07 IST) |
+| NESTLEIND.NS | Dec 04, 11:07 IST | 🟡 Iron Condor     | 6.4/10    | Buy NESTLEIND 26-Jan-2027 1150 Put /  Sell NESTLEIND 26-Jan-2027 1200 Put /  Sell NESTLEIND 26-Jan-2027 1400 Call /  Buy NESTLEIND 26-Jan-2027 1450 Call | ⚠️ Stop Loss (Dec 04, 11:07 IST) |
 | BPCL.NS   | Oct 14, 03:45 IST | 🟡 Iron Condor     | 5.4/10    | B1x-Nov-265PE / S1x-Nov-270PE / S1x-Nov-300CE / B1x-Nov-305CE | New                    |
 | BRITANNIA.NS | Oct 14, 03:45 IST | 🔴 Cash Swing Short | 5.2/10    | S1x-Nov-4846.8PE  | New                    |
