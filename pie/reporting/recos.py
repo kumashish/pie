@@ -7,46 +7,57 @@ Runs the market pipeline and outputs only the recommendations (README) for the m
 
 import json
 import sys
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import UTC, datetime
 from pathlib import Path
 
 # Import functions from the existing runner
 from .split_market_runner import (
-    is_indian_market_open,
-    is_us_market_open,
+    INDIAN_SYMBOLS,
+    US_SYMBOLS,
     generate_market_readme,
 )
 
-def refresh_indices(market_type: str | None = None) -> None:
-    """Always analyze and refresh market benchmark indices for the target market."""
+
+def refresh_market_symbols(market_type: str | None = None) -> None:
+    """Analyze and refresh all tracked symbols (indices + equities) for the target market."""
     from pie.web.server import analyze_symbol
-    indian_indices = [
-        "^NSEI", "^NSEBANK", "NIFTY_FIN_SERVICE.NS", "^NSEMDCP50", "^BSESN",
-    ]
-    us_indices = [
-        "SPY", "QQQ", "IWM", "DIA", "VTI", "VOO",
-    ]
+
     if market_type == "india":
-        index_symbols = indian_indices
+        target_symbols = INDIAN_SYMBOLS
     elif market_type == "us":
-        index_symbols = us_indices
+        target_symbols = US_SYMBOLS
     else:
-        index_symbols = indian_indices + us_indices
+        target_symbols = INDIAN_SYMBOLS + US_SYMBOLS
 
     docs_dir = Path("docs/data")
     web_dir = Path("web/data")
     docs_dir.mkdir(parents=True, exist_ok=True)
     web_dir.mkdir(parents=True, exist_ok=True)
-    print(f"[recos] Refreshing {len(index_symbols)} market benchmark indices for {market_type or 'all'}...")
-    for sym in index_symbols:
+    print(f"[recos] Refreshing {len(target_symbols)} symbols for {market_type or 'all'}...")
+
+    def _refresh_one(sym: str) -> tuple[str, str | None]:
         try:
-            data = analyze_symbol(sym)
+            data = analyze_symbol(sym, include_mtf_sma=False)
             safe_name = sym.replace("^", "").replace(".NS", "_NS").replace(".BO", "_BO").replace(" ", "_")
             content = json.dumps(data, indent=2)
             (docs_dir / f"{safe_name}.json").write_text(content, encoding="utf-8")
             (web_dir / f"{safe_name}.json").write_text(content, encoding="utf-8")
+            return sym, None
         except Exception as e:
-            print(f"[recos] [Warning] Failed to refresh index {sym}: {e}")
+            return sym, str(e)
+
+    with ThreadPoolExecutor(max_workers=6) as executor:
+        futures = [executor.submit(_refresh_one, sym) for sym in target_symbols]
+        for future in as_completed(futures):
+            sym, err = future.result()
+            if err:
+                print(f"[recos] [Warning] Failed to refresh {sym}: {err}")
+
+
+def refresh_indices(market_type: str | None = None) -> None:
+    """Backward-compatible wrapper that refreshes all symbols for the target market."""
+    refresh_market_symbols(market_type)
 
 def update_root_readme(docs_dir: Path = Path("docs/data"), readme_path: Path = Path("README.md")) -> None:
     """Synchronize root README.md snapshot and reports/market/snapshot.json from all docs/data JSONs."""
@@ -114,7 +125,7 @@ def main() -> None:
         target_market = "india" if (540 <= ist_minutes <= 960) else "us"
 
     print(f"[recos] Running recommendations for: {target_market.upper()}")
-    refresh_indices(target_market)
+    refresh_market_symbols(target_market)
     generate_market_readme(target_market)
 
     # Update root README.md snapshot as well

@@ -1,6 +1,6 @@
 # 🇮🇳 Indian Markets (NSE / BSE) Quantitative Multi-Strategy Interleaved Leaderboard
 
-**Last Automated Run**: Nov 26, 14:38 IST
+**Last Automated Run**: Dec 08, 23:53 IST
 
 > **Global Interleaved Ranking**: Evaluated and ordered strictly by quantitative fit score on a **0–10.0 scale** (Minimum Quality Threshold: **Score ≥ 7.0** for individual stocks; Benchmark Indices always tracked).
 
@@ -10,11 +10,11 @@
 
 | Symbol | Price | Away from 52W High | Market Regime | Score / 10 | Strategy | Structure / Leg Shorthand | Grade |
 | :--- | :--- | :---: | :--- | :---: | :--- | :--- | :---: |
-| **^BSESN** | ₹84,040.00 | `-2.5%` (₹86,159.0) | Strong Bull | **8.7** | Credit Spread | `S1x-Jan-75700PE / B1x-Jan-74500PE` | A (Optimal) |
-| **NIFTY_FIN_SERVICE.NS** | ₹28,725.25 | `-1.5%` (₹29,168.8) | Bull | **8.1** | Credit Spread | `S1x-Dec-27200PE / B1x-Dec-26700PE` | A (Optimal) |
-| **^NSEI** | ₹25,855.40 | `-2.0%` (₹26,373.2) | Bull | **7.0** | Credit Spread | `S1x-Dec-24900PE / B1x-Dec-24500PE` | B (Good) |
-| **^NSEBANK** | ₹63,583.45 | `-2.5%` (₹65,193.4) | Strong Bull | **6.3** | Credit Spread | `S1x-Dec-60300PE / B1x-Dec-59200PE` | B (Good) |
-| **^NSEMDCP50** | ₹17,897.70 | `-3.3%` (₹18,501.0) | Bull | **5.4** | Credit Spread | `S1x-Dec-17000PE / B1x-Dec-16800PE` | C (Moderate) |
+| **^BSESN** | ₹84,539.02 | `-1.9%` (₹86,159.0) | Strong Bull | **7.2** | Protected Future | `B1x-Jan-84539CE / B1x-Jan-80600PE` | B (Good) |
+| **^NSEI** | ₹25,935.35 | `-1.7%` (₹26,373.2) | Strong Bull | **7.1** | Protected Future | `B1x-Dec-25935.3CE / B1x-Dec-25000PE` | B (Good) |
+| **NIFTY_FIN_SERVICE.NS** | ₹28,775.40 | `-1.4%` (₹29,168.8) | Bull | **7.0** | Credit Spread | `S1x-Jan-27300PE / B1x-Jan-26800PE` | B (Good) |
+| **^NSEBANK** | ₹64,155.65 | `-1.6%` (₹65,193.4) | Strong Bull | **6.0** | Credit Spread | `S1x-Jan-60800PE / B1x-Jan-59700PE` | B (Good) |
+| **^NSEMDCP50** | ₹18,189.05 | `-1.7%` (₹18,501.0) | Strong Bull | **5.1** | Credit Spread | `S1x-Jan-17200PE / B1x-Jan-17000PE` | C (Moderate) |
 
 ---
 
@@ -22,9 +22,9 @@
 
 | Index | Price | Away from 52W High | 200 SMA Trend Guardrail | Lower BB (20,2σ) | RSI(2) | Signal Status | Diagnosis & Guidance | Proposed Trade (Leg Shorthand) |
 | :--- | :--- | :---: | :--- | :--- | :---: | :---: | :--- | :--- |
-| **^NSEI** | ₹25,855.40 | `-2.0%` (₹26,373.2) | ✅ Above (₹23,972.3) | ⚪ Inside (₹22,679.0) | `73.5` | ⚪ **NEUTRAL** | Neutral Trend Context: Index price (25,855.40) is above 200-day SMA (23,972.29). No extreme mean-reversion oversold c... | `S1x-Dec-25100PE / B1x-Dec-24700PE` |
-| **^NSEBANK** | ₹63,583.45 | `-2.5%` (₹65,193.4) | ✅ Above (₹56,756.7) | ⚪ Inside (₹52,691.8) | `56.6` | ⚪ **NEUTRAL** | Neutral Trend Context: Index price (63,583.45) is above 200-day SMA (56,756.74). No extreme mean-reversion oversold c... | `S1x-Dec-60900PE / B1x-Dec-59800PE` |
-| **NIFTY_FIN_SERVICE.NS** | ₹28,725.25 | `-1.5%` (₹29,168.8) | ✅ Above (₹25,755.2) | ⚪ Inside (₹24,001.9) | `64.0` | ⚪ **NEUTRAL** | Neutral Trend Context: Index price (28,725.25) is above 200-day SMA (25,755.20). No extreme mean-reversion oversold c... | `S1x-Dec-27500PE / B1x-Dec-27000PE` |
+| **^NSEI** | ₹25,935.35 | `-1.7%` (₹26,373.2) | ✅ Above (₹23,974.8) | ⚪ Inside (₹24,952.2) | `84.4` | ⚪ **NEUTRAL** | Neutral Trend Context: Index price (25,935.35) is above 200-day SMA (23,974.79). No extreme mean-reversion oversold c... | `S1x-Dec-25200PE / B1x-Dec-24900PE` |
+| **^NSEBANK** | ₹64,155.65 | `-1.6%` (₹65,193.4) | ✅ Above (₹56,894.0) | ⚪ Inside (₹60,079.1) | `58.5` | ⚪ **NEUTRAL** | Neutral Trend Context: Index price (64,155.65) is above 200-day SMA (56,893.98). No extreme mean-reversion oversold c... | `S1x-Jan-61400PE / B1x-Jan-60300PE` |
+| **NIFTY_FIN_SERVICE.NS** | ₹28,775.40 | `-1.4%` (₹29,168.8) | ✅ Above (₹25,846.8) | ⚪ Inside (₹27,471.5) | `58.7` | ⚪ **NEUTRAL** | Neutral Trend Context: Index price (28,775.40) is above 200-day SMA (25,846.84). No extreme mean-reversion oversold c... | `S1x-Jan-27600PE / B1x-Jan-27100PE` |
 
 ---
 
@@ -32,13 +32,26 @@
 
 | Rank | Symbol | Price | Regime | Score / 10 | Action | Entry | Stop Loss | Target 1 | Target 2 | R:R | Position Status |
 | :---: | :--- | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
-| **#1** | **^BSESN** | ₹84,040.00 | Strong Bull | **8.2** | 🟢 Buy | ₹72,356.42 | ₹81,665.47 | ₹96,646.00 | ₹105,050.00 | 8.8x | 🟢 Ongoing (+16.1%) |
-| **#2** | **^NSEBANK** | ₹63,583.45 | Strong Bull | **8.0** | 🟢 Buy | ₹60,792.40 | ₹61,403.03 | ₹73,120.97 | ₹79,479.31 | 7.3x | 🟢 Ongoing (+4.6%) |
-| **#3** | **^NSEI** | ₹25,855.40 | Bull | **7.8** | 🟢 Buy | ₹25,255.05 | ₹25,145.73 | ₹29,733.71 | ₹32,319.25 | 9.1x | 🟢 Ongoing (+2.4%) |
-| **#4** | **^NSEMDCP50** | ₹17,897.70 | Bull | **7.8** | 🟢 Buy | ₹16,870.95 | ₹17,410.90 | ₹20,582.35 | ₹22,372.12 | 9.2x | 🟢 Ongoing (+6.1%) |
-| **#5** | **KOTAKBANK.NS** | ₹443.55 | Bull | **7.8** | 🟢 Buy | ₹443.55 | ₹426.63 | ₹510.08 | ₹554.44 | 6.6x | 🟢 Ongoing (0.0%) |
-| **#6** | **NIFTY_FIN_SERVICE.NS** | ₹28,725.25 | Bull | **7.5** | 🟢 Buy | ₹24,953.95 | ₹27,747.62 | ₹33,034.04 | ₹35,906.56 | 7.3x | 🟢 Ongoing (+15.1%) |
-| **#7** | **NESTLEIND.NS** | ₹1,370.80 | Bull | **7.0** | 🟢 Buy | ₹1,370.80 | ₹1,331.36 | ₹1,576.42 | ₹1,713.50 | 8.7x | 🟢 Ongoing (0.0%) |
+| **#1** | **BAJFINANCE.NS** | ₹1,080.50 | Strong Bull | **10.0** | 🟢 Buy | ₹962.60 | ₹1,036.29 | ₹1,242.57 | ₹1,350.62 | 6.1x | 🟢 Ongoing (+12.2%) |
+| **#2** | **ICICIBANK.NS** | ₹1,666.50 | Strong Bull | **9.5** | 🟢 Buy | ₹1,346.90 | ₹1,593.81 | ₹1,916.47 | ₹2,083.12 | 5.7x | 🟢 Ongoing (+23.7%) |
+| **#3** | **SUNPHARMA.NS** | ₹1,920.00 | Strong Bull | **9.2** | 🟢 Buy | ₹1,761.40 | ₹1,840.44 | ₹2,208.00 | ₹2,400.00 | 6.0x | 🟢 Ongoing (+9.0%) |
+| **#4** | **ULTRACEMCO.NS** | ₹12,307.00 | Strong Bull | **9.2** | 🟢 Buy | ₹10,714.00 | ₹11,762.41 | ₹14,153.05 | ₹15,383.75 | 5.6x | 🟢 Ongoing (+14.9%) |
+| **#5** | **KOTAKBANK.NS** | ₹518.80 | Strong Bull | **9.0** | 🟢 Buy | ₹443.55 | ₹495.47 | ₹596.62 | ₹648.50 | 5.6x | 🟢 Ongoing (+17.0%) |
+| **#6** | **HEROMOTOCO.NS** | ₹5,575.00 | Strong Bull | **9.0** | 🟢 Buy | ₹4,983.00 | ₹5,324.79 | ₹6,411.25 | ₹6,968.75 | 5.6x | 🟢 Ongoing (+11.9%) |
+| **#7** | **^NSEBANK** | ₹64,155.65 | Strong Bull | **8.8** | 🟢 Buy | ₹55,072.15 | ₹62,018.62 | ₹73,779.00 | ₹80,194.56 | 7.5x | 🟢 Ongoing (+16.5%) |
+| **#8** | **SBIN.NS** | ₹1,123.00 | Strong Bull | **8.8** | 🟢 Buy | ₹947.85 | ₹1,073.38 | ₹1,291.45 | ₹1,403.75 | 5.7x | 🟢 Ongoing (+18.5%) |
+| **#9** | **LT.NS** | ₹4,160.00 | Strong Bull | **8.8** | 🟢 Buy | ₹3,697.70 | ₹4,019.77 | ₹4,784.00 | ₹5,200.00 | 7.4x | 🟢 Ongoing (+12.5%) |
+| **#10** | **M&M.NS** | ₹3,403.20 | Strong Bull | **8.8** | 🟢 Buy | ₹2,842.20 | ₹3,231.33 | ₹3,913.68 | ₹4,254.00 | 5.0x | 🟢 Ongoing (+19.7%) |
+| **#11** | **TECHM.NS** | ₹958.45 | Strong Bull | **8.8** | 🟢 Buy | ₹1,458.10 | ₹879.15 | ₹1,102.22 | ₹1,198.06 | 3.0x | 🟢 Ongoing (-34.3%) |
+| **#12** | **AXISBANK.NS** | ₹1,427.00 | Strong Bull | **8.5** | 🟢 Buy | ₹1,250.20 | ₹1,358.45 | ₹1,641.05 | ₹1,783.75 | 5.2x | 🟢 Ongoing (+14.1%) |
+| **#13** | **DRREDDY.NS** | ₹1,446.80 | Strong Bull | **8.5** | 🟢 Buy | ₹1,214.60 | ₹1,387.09 | ₹1,663.82 | ₹1,808.50 | 6.1x | 🟢 Ongoing (+19.1%) |
+| **#14** | **^NSEI** | ₹25,935.35 | Strong Bull | **8.2** | 🟢 Buy | ₹22,508.20 | ₹25,246.00 | ₹29,825.65 | ₹32,419.19 | 9.4x | 🟢 Ongoing (+15.2%) |
+| **#15** | **^NSEMDCP50** | ₹18,189.05 | Strong Bull | **8.2** | 🟢 Buy | ₹16,870.95 | ₹17,728.67 | ₹20,917.41 | ₹22,736.31 | 9.9x | 🟢 Ongoing (+7.8%) |
+| **#16** | **^BSESN** | ₹84,539.02 | Strong Bull | **8.2** | 🟢 Buy | ₹72,356.42 | ₹82,243.65 | ₹97,219.87 | ₹105,673.78 | 9.2x | 🟢 Ongoing (+16.8%) |
+| **#17** | **BHARTIARTL.NS** | ₹2,033.80 | Strong Bull | **8.2** | 🟢 Buy | ₹1,768.40 | ₹1,988.08 | ₹2,338.87 | ₹2,542.25 | 11.1x | 🟢 Ongoing (+15.0%) |
+| **#18** | **TITAN.NS** | ₹4,828.70 | Strong Bull | **8.2** | 🟢 Buy | ₹4,405.40 | ₹4,634.29 | ₹5,553.00 | ₹6,035.88 | 6.2x | 🟢 Ongoing (+9.6%) |
+| **#19** | **CIPLA.NS** | ₹1,498.90 | Strong Bull | **8.2** | 🟢 Buy | ₹1,310.80 | ₹1,439.01 | ₹1,723.73 | ₹1,873.62 | 6.3x | 🟢 Ongoing (+14.4%) |
+| **#20** | **APOLLOHOSP.NS** | ₹9,350.00 | Strong Bull | **8.2** | 🟢 Buy | ₹8,052.00 | ₹8,962.70 | ₹10,752.50 | ₹11,687.50 | 6.0x | 🟢 Ongoing (+16.1%) |
 
 ---
 
@@ -46,18 +59,36 @@
 
 | Rank | Symbol | Price | Market Regime | Score / 10 | Strategy | Structure / Leg Shorthand | Grade |
 | :---: | :--- | :--- | :--- | :---: | :--- | :--- | :---: |
-| **#1** | **^BSESN** | ₹84,040.00 | Strong Bull | **8.7** | Credit Spread | `S1x-Jan-75700PE / B1x-Jan-74500PE` | A (Optimal) |
-| **#2** | **^BSESN** | ₹84,040.00 | Strong Bull | **8.2** | Ratio Put Spread | `B1x-Jan-84000PE / S2x-Jan-75700PE` | A (Optimal) |
-| **#3** | **NIFTY_FIN_SERVICE.NS** | ₹28,725.25 | Bull | **8.1** | Credit Spread | `S1x-Dec-27200PE / B1x-Dec-26700PE` | A (Optimal) |
-| **#4** | **SHRIRAMFIN.NS** | ₹956.45 | Bear | **7.8** | Iron Condor | `B1x-Nov-880PE / S1x-Nov-910PE / S1x-Nov-1000CE / B1x-Nov-1030CE` | B (Good) |
-| **#5** | **^BSESN** | ₹84,040.00 | Strong Bull | **7.6** | Wheel | `S1x-Jan-75700PE` | B (Good) |
-| **#6** | **TECHM.NS** | ₹1,554.60 | Bull | **7.6** | Iron Condor | `B1x-Nov-1400PE / S1x-Nov-1450PE / S1x-Nov-1650CE / B1x-Nov-1700CE` | B (Good) |
-| **#7** | **BAJAJ-AUTO.NS** | ₹10,312.00 | Bear | **7.4** | Iron Condor | `B1x-Nov-9600PE / S1x-Nov-9800PE / S1x-Nov-11000CE / B1x-Nov-11200CE` | B (Good) |
-| **#8** | **DIVISLAB.NS** | ₹9,087.00 | Bull | **7.4** | Iron Condor | `B1x-Nov-8400PE / S1x-Nov-8600PE / S1x-Nov-9400CE / B1x-Nov-9600CE` | B (Good) |
-| **#9** | **TITAN.NS** | ₹4,450.20 | Bear | **7.2** | Iron Condor | `B1x-Nov-4150PE / S1x-Nov-4250PE / S1x-Nov-4650CE / B1x-Nov-4750CE` | B (Good) |
-| **#10** | **GRASIM.NS** | ₹2,893.60 | Bear | **7.2** | Iron Condor | `B1x-Nov-2700PE / S1x-Nov-2750PE / S1x-Nov-3050CE / B1x-Nov-3100CE` | B (Good) |
-| **#11** | **^NSEI** | ₹25,855.40 | Bull | **7.0** | Credit Spread | `S1x-Dec-24900PE / B1x-Dec-24500PE` | B (Good) |
-| **#12** | **^BSESN** | ₹84,040.00 | Strong Bull | **7.0** | Jade Lizard | `S1x-Jan-75700PE / S1x-Jan-92300CE / B1x-Jan-93500CE` | B (Good) |
+| **#1** | **NTPC.NS** | ₹322.50 | Neutral | **10.0** | Iron Condor | `B1x-Jan-305PE / S1x-Jan-310PE / S1x-Jan-340CE / B1x-Jan-345CE` | A (Optimal) |
+| **#2** | **NTPC.NS** | ₹322.50 | Neutral | **10.0** | Broken Wing Butterfly | `B1x-Jan-300PE / S2x-Jan-310PE / B1x-Jan-315PE` | A (Optimal) |
+| **#3** | **BRITANNIA.NS** | ₹4,904.20 | Neutral | **10.0** | Iron Condor | `B1x-Jan-4550PE / S1x-Jan-4650PE / S1x-Jan-5150CE / B1x-Jan-5250CE` | A (Optimal) |
+| **#4** | **BRITANNIA.NS** | ₹4,904.20 | Neutral | **10.0** | Broken Wing Butterfly | `B1x-Jan-4500PE / S2x-Jan-4700PE / B1x-Jan-4800PE` | A (Optimal) |
+| **#5** | **POWERGRID.NS** | ₹262.60 | Bear | **8.7** | Broken Wing Butterfly | `B1x-Jan-245PE / S2x-Jan-255PE / B1x-Jan-260PE` | A (Optimal) |
+| **#6** | **BAJAJ-AUTO.NS** | ₹10,250.00 | Bear | **8.0** | Broken Wing Butterfly | `B1x-Jan-10300CE / S2x-Jan-10600CE / B1x-Jan-11200CE` | A (Optimal) |
+| **#7** | **ICICIBANK.NS** | ₹1,666.50 | Strong Bull | **8.0** | Credit Spread | `S1x-Jan-1550PE / B1x-Jan-1500PE` | B (Good) |
+| **#8** | **ICICIBANK.NS** | ₹1,666.50 | Strong Bull | **7.9** | Protected Future | `B1x-Jan-1666.5CE / B1x-Jan-1550PE` | B (Good) |
+| **#9** | **DIVISLAB.NS** | ₹12,705.00 | Strong Bull | **7.9** | Credit Spread | `S1x-Jan-12000PE / B1x-Jan-11700PE` | B (Good) |
+| **#10** | **HDFCBANK.NS** | ₹870.90 | Bull | **7.9** | Broken Wing Butterfly | `B1x-Jan-800PE / S2x-Jan-840PE / B1x-Jan-860PE` | B (Good) |
+| **#11** | **TRENT.NS** | ₹3,302.00 | Bull | **7.9** | Broken Wing Butterfly | `B1x-Jan-3000PE / S2x-Jan-3200PE / B1x-Jan-3300PE` | B (Good) |
+| **#12** | **INFY.NS** | ₹1,228.90 | Bull | **7.9** | Broken Wing Butterfly | `B1x-Jan-1100PE / S2x-Jan-1200PE / B1x-Jan-1250PE` | B (Good) |
+| **#13** | **NTPC.NS** | ₹322.50 | Neutral | **7.9** | Butterfly | `B1x-Dec-315CE / S2x-Dec-320CE / B1x-Dec-325CE` | B (Good) |
+| **#14** | **DRREDDY.NS** | ₹1,446.80 | Strong Bull | **7.9** | Credit Spread | `S1x-Jan-1300PE / B1x-Jan-1200PE` | B (Good) |
+| **#15** | **SBIN.NS** | ₹1,123.00 | Strong Bull | **7.8** | Credit Spread | `S1x-Jan-1050PE / B1x-Jan-1000PE` | B (Good) |
+| **#16** | **POWERGRID.NS** | ₹262.60 | Bear | **7.7** | Iron Condor | `B1x-Jan-245PE / S1x-Jan-250PE / S1x-Jan-280CE / B1x-Jan-285CE` | B (Good) |
+| **#17** | **ADANIPORTS.NS** | ₹1,907.10 | Bull | **7.7** | Broken Wing Butterfly | `B1x-Jan-1750PE / S2x-Jan-1850PE / B1x-Jan-1900PE` | B (Good) |
+| **#18** | **GRASIM.NS** | ₹3,119.10 | Bull | **7.6** | Broken Wing Butterfly | `B1x-Jan-2900PE / S2x-Jan-3000PE / B1x-Jan-3050PE` | B (Good) |
+| **#19** | **BEL.NS** | ₹409.25 | Bull | **7.6** | Broken Wing Butterfly | `B1x-Jan-375PE / S2x-Jan-395PE / B1x-Jan-405PE` | B (Good) |
+| **#20** | **ICICIBANK.NS** | ₹1,666.50 | Strong Bull | **7.6** | Poor Mans Covered Call | `B1x-Jan-1600CE / S1x-Jan-1700CE` | B (Good) |
+| **#21** | **SBIN.NS** | ₹1,123.00 | Strong Bull | **7.5** | Protected Future | `B1x-Jan-1123CE / B1x-Jan-1050PE` | B (Good) |
+| **#22** | **SBILIFE.NS** | ₹1,821.00 | Bull | **7.5** | Broken Wing Butterfly | `B1x-Jan-1650PE / S2x-Jan-1750PE / B1x-Jan-1800PE` | B (Good) |
+| **#23** | **AXISBANK.NS** | ₹1,427.00 | Strong Bull | **7.5** | Credit Spread | `S1x-Jan-1350PE / B1x-Jan-1300PE` | B (Good) |
+| **#24** | **SUNPHARMA.NS** | ₹1,920.00 | Strong Bull | **7.4** | Protected Future | `B1x-Jan-1920CE / B1x-Jan-1800PE` | B (Good) |
+| **#25** | **SUNPHARMA.NS** | ₹1,920.00 | Strong Bull | **7.4** | Credit Spread | `S1x-Jan-1800PE / B1x-Jan-1750PE` | B (Good) |
+| **#26** | **BAJAJFINSV.NS** | ₹1,834.30 | Neutral | **7.4** | Broken Wing Butterfly | `B1x-Jan-1650PE / S2x-Jan-1750PE / B1x-Jan-1800PE` | B (Good) |
+| **#27** | **AXISBANK.NS** | ₹1,427.00 | Strong Bull | **7.4** | Protected Future | `B1x-Jan-1427CE / B1x-Jan-1350PE` | B (Good) |
+| **#28** | **SBIN.NS** | ₹1,123.00 | Strong Bull | **7.4** | Ratio Put Spread | `B1x-Jan-1100PE / S2x-Jan-1050PE` | B (Good) |
+| **#29** | **ICICIBANK.NS** | ₹1,666.50 | Strong Bull | **7.3** | Covered Future | `B1x-Jan-1666.5CE / S1x-Jan-1750CE` | B (Good) |
+| **#30** | **LT.NS** | ₹4,160.00 | Strong Bull | **7.3** | Protected Future | `B1x-Jan-4160CE / B1x-Jan-3950PE` | B (Good) |
 
 ---
 

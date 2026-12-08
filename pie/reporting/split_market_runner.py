@@ -6,7 +6,8 @@ Execution Timing Schedule:
 """
 
 import json
-from datetime import UTC, datetime
+import re
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 from pie.web.server import analyze_symbol
@@ -61,6 +62,20 @@ def is_us_market_open(now_utc: datetime | None = None) -> bool:
     utc_minutes = now_utc.hour * 60 + now_utc.minute
     # 13:30 UTC = 810 mins, 20:00 UTC = 1200 mins
     return 810 <= utc_minutes <= 1200
+
+
+def _has_expired_legs(legs_text: str, today: date) -> bool:
+    """Return True if any dd-Mon-YYYY option expiration date in legs_text is in the past."""
+    if not legs_text:
+        return False
+    for match in re.findall(r"\b(\d{2}-[A-Za-z]{3}-\d{4})\b", legs_text):
+        try:
+            exp_date = datetime.strptime(match, "%d-%b-%Y").date()
+            if exp_date < today:
+                return True
+        except ValueError:
+            continue
+    return False
 
 
 def generate_market_readme(market_type: str = "india", docs_dir: Path = Path("docs/data")) -> None:
@@ -171,6 +186,9 @@ def generate_market_readme(market_type: str = "india", docs_dir: Path = Path("do
                         elif legs:
                             legs = legs.replace("<br>", " / ")
 
+                        if _has_expired_legs(legs, now.date()):
+                            continue
+
                         all_candidate_entries.append({
                             "symbol": sym,
                             "price": price,
@@ -191,18 +209,19 @@ def generate_market_readme(market_type: str = "india", docs_dir: Path = Path("do
                         raw_legs = "<br> ".join([l["summary"] for l in data["estimated_trade"]["legs"]])
                         legs = format_short_indian_strategy(raw_legs) if market_type.lower() == "india" else raw_legs.replace("<br>", " / ")
 
-                    all_candidate_entries.append({
-                        "symbol": sym,
-                        "price": price,
-                        "regime": regime,
-                        "score": score_val,
-                        "strategy": sdisplay,
-                        "legs": legs,
-                        "grade": "N/A",
-                        "rationale": "",
-                        "high_52w": data.get("high_52w"),
-                        "dist_52w": data.get("dist_52w_pct"),
-                    })
+                    if not _has_expired_legs(legs, now.date()):
+                        all_candidate_entries.append({
+                            "symbol": sym,
+                            "price": price,
+                            "regime": regime,
+                            "score": score_val,
+                            "strategy": sdisplay,
+                            "legs": legs,
+                            "grade": "N/A",
+                            "rationale": "",
+                            "high_52w": data.get("high_52w"),
+                            "dist_52w": data.get("dist_52w_pct"),
+                        })
             except Exception:
                 pass
 
