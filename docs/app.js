@@ -722,6 +722,9 @@ document.addEventListener("DOMContentLoaded", () => {
       resRulesTbody.innerHTML = "<tr><td colspan='3'>No rule evaluations available.</td></tr>";
     }
 
+    // Render Multi-Timeframe 200 SMA Matrix
+    renderMultiTimeframeSma200(data, currency);
+
     // Render Ranked Strategies List
     const resRankedContainer = document.getElementById("res-ranked-strategies-container");
     if (resRankedContainer) {
@@ -766,6 +769,136 @@ document.addEventListener("DOMContentLoaded", () => {
         resultsContainer.scrollIntoView({ behavior: "smooth", block: "start" });
       }, 50);
     }
+  }
+
+  function buildFallbackMtfSma200(data) {
+    const isIndia = isIndianSymbol(data.symbol);
+    const sessionMinutes = isIndia ? 375 : 390;
+    const sessionBasis = isIndia ? "NSE/BSE (6h 15m/day)" : "NYSE/NASDAQ (6h 30m/day)";
+    const rawDaily = data?.playbook_mean_reversion?.sma200 ?? (data?.indicators?.SMA200 ? parseFloat(data.indicators.SMA200) : null);
+    const dailySma = Number.isFinite(rawDaily) && rawDaily > 0 ? rawDaily : null;
+    const price = Number.isFinite(data?.last_price) && data.last_price > 0 ? data.last_price : null;
+
+    const specs = [
+      ["1 minute", 1, "3h 20m", "Half a session"],
+      ["2 minutes", 2, "6h 40m", "~1 day"],
+      ["3 minutes", 3, "10 hours", "~1.6 days"],
+      ["4 minutes", 4, "13h 20m", "~2.1 days"],
+      ["5 minutes", 5, "16h 40m", "~2.7 days"],
+      ["10 minutes", 10, "33h 20m", "~5.3 days"],
+      ["15 minutes", 15, "50 hours", "8 days"],
+      ["30 minutes", 30, "100 hours", "~16 days"],
+      ["1 hour", 60, "200 hours", "~32 days"],
+      ["2 hours", 120, "400 hours", "~64 days"],
+      ["4 hours", 240, "800 hours", "~128 days"],
+      ["1 day", null, "200 sessions", "~9.5 months"],
+      ["1 week", null, "200 weeks", "~3.8 years"],
+      ["1 month", null, "200 months", "~16.7 years"],
+    ];
+
+    let bullishCount = 0;
+    let availableCount = 0;
+    const timeframes = specs.map(([label, mins, indiaLookback, indiaHorizon]) => {
+      let horizon = indiaHorizon;
+      if (!isIndia && mins !== null) {
+        const days = (200 * mins) / sessionMinutes;
+        horizon = Math.abs(days - 0.5) < 0.05 ? "Half a session" : `~${days.toFixed(1)} days`;
+      }
+      if (label === "1 day" && dailySma !== null && price !== null) {
+        availableCount += 1;
+        const distPct = ((price - dailySma) / dailySma) * 100.0;
+        const isAbove = price >= dailySma;
+        if (isAbove) bullishCount += 1;
+        return {
+          label,
+          lookback: indiaLookback,
+          horizon,
+          sma200: dailySma,
+          distance_pct: Number(distPct.toFixed(2)),
+          slope_5_bars_pct: null,
+          position: isAbove ? "Above" : "Below",
+          status: isAbove ? "Bullish" : "Bearish",
+        };
+      }
+      return {
+        label,
+        lookback: indiaLookback,
+        horizon,
+        sma200: null,
+        distance_pct: null,
+        slope_5_bars_pct: null,
+        position: "Unavailable",
+        status: "Insufficient Data",
+      };
+    });
+
+    return {
+      session_basis: sessionBasis,
+      bullish_count: bullishCount,
+      available_count: availableCount,
+      total_count: timeframes.length,
+      alignment_label: availableCount > 0 ? (bullishCount === availableCount ? "Bullish (Daily Only)" : "Bearish (Daily Only)") : "Insufficient Data",
+      intraday_bias: "Unavailable (Live API Required)",
+      positional_bias: availableCount > 0 ? `${bullishCount}/${availableCount} Bullish` : "Unavailable",
+      timeframes,
+    };
+  }
+
+  function renderMultiTimeframeSma200(data, currency) {
+    const tbody = document.getElementById("res-mtf-sma-tbody");
+    const subtitleEl = document.getElementById("res-mtf-session-basis");
+    const badgesEl = document.getElementById("res-mtf-summary-badges");
+    if (!tbody) return;
+
+    const mtf = (data && data.multi_timeframe_sma200 && Array.isArray(data.multi_timeframe_sma200.timeframes))
+      ? data.multi_timeframe_sma200
+      : buildFallbackMtfSma200(data);
+
+    if (subtitleEl) {
+      subtitleEl.textContent = `Session basis: ${mtf.session_basis} • 200-bar rolling lookback from intraday scalping to multi-decade macro`;
+    }
+    if (badgesEl) {
+      badgesEl.innerHTML = `
+        <span class="mtf-pill">${mtf.alignment_label} (${mtf.bullish_count}/${mtf.available_count})</span>
+        <span class="mtf-pill">Intraday: ${mtf.intraday_bias}</span>
+        <span class="mtf-pill">Positional: ${mtf.positional_bias}</span>
+      `;
+    }
+
+    tbody.innerHTML = mtf.timeframes.map((row) => {
+      const hasSma = typeof row.sma200 === "number" && Number.isFinite(row.sma200);
+      const smaText = hasSma ? `${currency}${row.sma200.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : "N/A";
+      const distText = (typeof row.distance_pct === "number" && Number.isFinite(row.distance_pct))
+        ? `${row.distance_pct >= 0 ? "+" : ""}${row.distance_pct.toFixed(2)}%`
+        : "N/A";
+      const slopeText = (typeof row.slope_5_bars_pct === "number" && Number.isFinite(row.slope_5_bars_pct))
+        ? `${row.slope_5_bars_pct >= 0 ? "+" : ""}${row.slope_5_bars_pct.toFixed(3)}%`
+        : "N/A";
+
+      let badgeClass = "neutral";
+      let badgeText = "Insufficient Data";
+      if (hasSma) {
+        if (row.position === "Above") {
+          badgeClass = "pass";
+          badgeText = "🟢 Above (Bullish)";
+        } else {
+          badgeClass = "fail";
+          badgeText = "🔴 Below (Bearish)";
+        }
+      }
+
+      return `
+        <tr>
+          <td><strong>${row.label}</strong></td>
+          <td style="color: #cbd5e1;">${row.lookback}</td>
+          <td style="color: #94a3b8;">${row.horizon}</td>
+          <td style="font-family: monospace; font-weight: 600;">${smaText}</td>
+          <td style="font-family: monospace; color: ${hasSma ? (row.distance_pct >= 0 ? '#10b981' : '#ef4444') : '#94a3b8'};">${distText}</td>
+          <td style="font-family: monospace; color: #cbd5e1;">${slopeText}</td>
+          <td><span class="status-badge ${badgeClass}">${badgeText}</span></td>
+        </tr>
+      `;
+    }).join("");
   }
 
   // Setup Native Dashboard News Panel Toggle & Renderer

@@ -17,20 +17,27 @@ from .split_market_runner import (
     generate_market_readme,
 )
 
-def refresh_indices() -> None:
-    """Always analyze and refresh market benchmark indices every time."""
+def refresh_indices(market_type: str | None = None) -> None:
+    """Always analyze and refresh market benchmark indices for the target market."""
     from pie.web.server import analyze_symbol
-    index_symbols = [
-        # Indian Benchmark Indices
+    indian_indices = [
         "^NSEI", "^NSEBANK", "NIFTY_FIN_SERVICE.NS", "^NSEMDCP50", "^BSESN",
-        # US Benchmark Indices
+    ]
+    us_indices = [
         "SPY", "QQQ", "IWM", "DIA", "VTI", "VOO",
     ]
+    if market_type == "india":
+        index_symbols = indian_indices
+    elif market_type == "us":
+        index_symbols = us_indices
+    else:
+        index_symbols = indian_indices + us_indices
+
     docs_dir = Path("docs/data")
     web_dir = Path("web/data")
     docs_dir.mkdir(parents=True, exist_ok=True)
     web_dir.mkdir(parents=True, exist_ok=True)
-    print(f"[recos] Always refreshing {len(index_symbols)} market benchmark indices...")
+    print(f"[recos] Refreshing {len(index_symbols)} market benchmark indices for {market_type or 'all'}...")
     for sym in index_symbols:
         try:
             data = analyze_symbol(sym)
@@ -92,21 +99,23 @@ def update_root_readme(docs_dir: Path = Path("docs/data"), readme_path: Path = P
             print(f"[recos] [Warning] Failed to update root README.md: {e}")
 
 def main() -> None:
-    now = datetime.now(UTC)
-    # Always refresh all market benchmark indices on every run
-    refresh_indices()
-
-    # Determine which market to generate
+    now_utc = datetime.now(UTC)
     market_arg = sys.argv[1].lower() if len(sys.argv) > 1 else None
 
+    # Determine target market: explicit argument or schedule-based
+    # Daytime (Up to 4:00 PM IST / 16:00 IST): Indian markets (NSE/BSE)
+    # After 4:00 PM IST: U.S. markets (NYSE/NASDAQ)
     if market_arg in ("india", "us"):
-        print(f"[recos] Running recommendations for: {market_arg.upper()}")
-        generate_market_readme(market_arg)
+        target_market = market_arg
     else:
-        # Default: refresh both markets so both Indian & US dashboards stay synchronized
-        print("[recos] Running recommendations for: INDIA & US")
-        generate_market_readme("india")
-        generate_market_readme("us")
+        # Daytime (Up to 4:00 PM IST / 09:00 - 16:00 IST): Indian markets (NSE/BSE)
+        # After 4:00 PM IST (16:00 IST through night until 09:00 IST): U.S. markets (NYSE/NASDAQ)
+        ist_minutes = (now_utc.hour * 60 + now_utc.minute + 330) % 1440
+        target_market = "india" if (540 <= ist_minutes <= 960) else "us"
+
+    print(f"[recos] Running recommendations for: {target_market.upper()}")
+    refresh_indices(target_market)
+    generate_market_readme(target_market)
 
     # Update root README.md snapshot as well
     update_root_readme()

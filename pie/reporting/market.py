@@ -3,6 +3,7 @@
 import re
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 from pie.core.models import MarketSnapshot
 from pie.market.indicators.base import IndicatorResult
@@ -18,6 +19,7 @@ def write_market_report(
     trend: TrendAnalysis,
     recommendation: StrategyRecommendation,
     estimated_trade: EstimatedTrade | None,
+    mtf_sma200: dict[str, Any] | None = None,
 ) -> Path:
     """Write one timestamped market dashboard and return its path."""
     generated_at = datetime.now(UTC)
@@ -79,6 +81,25 @@ def write_market_report(
             "INDICATORS",
             "-" * 10,
             *indicator_lines,
+            *(
+                [
+                    "",
+                    "MULTI-TIMEFRAME 200 SMA MATRIX",
+                    "-" * 30,
+                    f"Session Basis: {mtf_sma200['session_basis']} | Alignment: {mtf_sma200['alignment_label']} ({mtf_sma200['bullish_count']}/{mtf_sma200['available_count']} Bullish)",
+                    *[
+                        (
+                            f"{row['label']:<11} | {row['lookback']:<12} | {row['horizon']:<14} | "
+                            f"{row['sma200']:>10,.2f} | {row['distance_pct']:>+6.2f}% ({row['position']})"
+                            if row["sma200"] is not None and row["distance_pct"] is not None
+                            else f"{row['label']:<11} | {row['lookback']:<12} | {row['horizon']:<14} | {'N/A':>10} | Insufficient Data"
+                        )
+                        for row in mtf_sma200.get("timeframes", [])
+                    ],
+                ]
+                if mtf_sma200
+                else []
+            ),
             "",
             "TREND EXPLANATION",
             "-" * 17,

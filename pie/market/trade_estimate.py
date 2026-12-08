@@ -58,8 +58,11 @@ MINIMUM_DAYS_TO_EXPIRY = 30
 MAXIMUM_DAYS_TO_EXPIRY = 60
 
 STRIKE_INCREMENTS = {
-    "^NSEI": 50.0,
+    "^NSEI": 100.0,
     "^NSEBANK": 100.0,
+    "NIFTY_FIN_SERVICE.NS": 100.0,
+    "^NSEMDCP50": 100.0,
+    "^BSESN": 100.0,
     "ICICIBANK.NS": 10.0,
 }
 
@@ -672,28 +675,31 @@ def _last_thursday(year: int, month: int) -> date:
 
 def _strike_increment(symbol: str, spot_price: float = 0.0) -> float:
     sym_upper = symbol.upper()
-    if sym_upper in {"^NSEI", "NIFTY", "NIFTY 50", "NIFTY50", "^NSEBANK", "BANKNIFTY", "^BSESN", "SENSEX"}:
-        return 100.0
-    if sym_upper in {"NIFTY_FIN_SERVICE.NS", "FINNIFTY", "^NSEMDCP50", "MIDCAPNIFTY"}:
-        return 50.0
 
-    # Specific Indian F&O liquid option strike step rules (prevents illiquid 50-strike intervals on ~₹1200+ stocks)
+    # Rule: For NIFTY or ANY instrument with spot price >= 10,000, ALWAYS use multiples of 100
+    is_nifty = sym_upper in {"^NSEI", "NIFTY", "NIFTY 50", "NIFTY50"}
+    if is_nifty or spot_price >= 10000.0:
+        return 100.0
+
+    # Major Indian benchmark indices
+    if sym_upper in {"^NSEBANK", "BANKNIFTY", "^BSESN", "SENSEX", "NIFTY_FIN_SERVICE.NS", "FINNIFTY", "^NSEMDCP50", "MIDCAPNIFTY"}:
+        return 100.0
+
+    # Specific Indian F&O liquid option strike step rules (prevents illiquid intervals)
     if "DRREDDY" in sym_upper or "BAJFINANCE" in sym_upper:
-        return 100.0  # DRREDDY option chain has major liquidity on 100-point strikes (1000, 1100, 1200, 1300)
+        return 100.0
     if "DIVISLAB" in sym_upper or "MARUTI" in sym_upper or "BAJAJ-AUTO" in sym_upper:
-        return 200.0
+        return 100.0
 
     # Standard US liquid ETFs (SPY, QQQ, XLF, IWM, DIA, etc.) and lower priced stocks
     if sym_upper in {"SPY", "QQQ", "IWM", "DIA", "XLF", "XLE", "XLK", "SOXX"}:
         return 1.0 if spot_price < 100.0 else 5.0
+
     # Intelligent strike scaling based on price range:
-    # Spot >= 20,000 -> 1000 step
-    # Spot >= 10,000 -> 500 step
-    # Spot >= 5,000  -> 100 step
-    if spot_price >= 20000.0:
-        return 1000.0
-    if spot_price >= 10000.0:
-        return 500.0
+    # Price >= 5,000  -> 100.0
+    # Price >= 1,000  -> 50.0
+    # Price >= 100    -> 5.0
+    # Price < 100     -> 1.0
     if spot_price >= 5000.0:
         return 100.0
     if spot_price >= 1000.0:

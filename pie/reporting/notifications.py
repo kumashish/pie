@@ -99,11 +99,14 @@ class NotificationDispatcher:
         return results
 
     def dispatch_high_conviction_alert(self, market_row: dict[str, Any]) -> dict[str, bool]:
-        """Dispatch real-time alert only if fit_score >= 8.0/10."""
+        """Dispatch real-time alert for high conviction setups (>=8.0/10, or >=7.0/10 for Indian markets)."""
         score = market_row.get("fit_score", market_row.get("score", 0.0))
         if isinstance(score, (int, float)) and score > 10.0:
             score = score / 10.0
-        if score >= 8.0:
+        symbol = str(market_row.get("symbol", ""))
+        is_indian = symbol.endswith(".NS") or symbol.startswith("^NSE") or symbol == "^BSESN"
+        threshold = 7.0 if is_indian else 8.0
+        if score >= threshold:
             return self.dispatch_all(market_row)
         return {"telegram": False, "slack": False, "discord": False}
 

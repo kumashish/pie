@@ -16,6 +16,7 @@ from pie.config.models import TrendWeights
 from pie.core.signal_state import SignalStateManager
 from pie.market.backtest.engine import TrendBacktester
 from pie.market.indicators.engine import IndicatorEngine
+from pie.market.indicators.multi_timeframe_sma import MultiTimeframeSMA200Analyzer
 from pie.market.strategy import StrategyRecommendation, select_strategy
 from pie.market.trade_estimate import EstimatedTrade, estimate_trade
 from pie.market.trend.engine import TrendEngine
@@ -130,8 +131,12 @@ def analyze_market(
     output_dir: Annotated[
         Path, typer.Option(help="Directory for the timestamped text analysis report.")
     ] = Path("reports/market"),
+    mtf: Annotated[
+        bool, typer.Option("--mtf/--no-mtf", help="Evaluate 200 SMA across 1m-1mo timeframes.")
+    ] = True,
 ) -> None:
     """Fetch market data, persist/append to local CSV cache, and calculate indicators."""
+    used_cached_daily = False
     try:
         fetched_data = YahooFinanceProvider(UrllibHTTPClient()).fetch_history(
             symbol,
@@ -146,6 +151,7 @@ def analyze_market(
                 f"[yellow]Live fetch unavailable for {symbol}. Reusing local cached data ({cached_data.height} rows).[/yellow]"
             )
             data = cached_data
+            used_cached_daily = True
         else:
             console.print(f"Unable to analyze {symbol}: {error}", style="red")
             raise typer.Exit(code=1) from error
@@ -175,6 +181,16 @@ def analyze_market(
         symbol, float(snapshot.last_price), vix, recommendation, vix_source,
         atr14=_atr14_val, ema20=_ema20_val, ema50=_ema50_val,
     )
+    mtf_sma200 = None
+    if mtf:
+        mtf_sma200 = MultiTimeframeSMA200Analyzer(
+            lambda: YahooFinanceProvider(UrllibHTTPClient(timeout_seconds=6.0))
+        ).analyze(
+            symbol,
+            float(snapshot.last_price),
+            daily_history=data,
+            fetch_remote=not used_cached_daily,
+        )
     report_path = write_market_report(
         output_dir,
         snapshot,
@@ -182,6 +198,7 @@ def analyze_market(
         trend,
         recommendation,
         estimated_trade,
+        mtf_sma200=mtf_sma200,
     )
     generated_at = datetime.now(UTC)
     prev_state = SignalStateManager().load_state(symbol)
@@ -244,6 +261,38 @@ def analyze_market(
         value = f"{result.value:,.2f}" if result.valid and result.value is not None else "N/A"
         table.add_row(result.name, value)
     console.print(table)
+    if mtf_sma200 is not None:
+        mtf_table = Table(
+            title=f"Multi-Timeframe 200 SMA Matrix: {symbol} ({mtf_sma200['session_basis']})"
+        )
+        mtf_table.add_column("Timeframe")
+        mtf_table.add_column("200 SMA Lookback")
+        mtf_table.add_column("Trading Horizon")
+        mtf_table.add_column("200 SMA", justify="right")
+        mtf_table.add_column("Vs Price", justify="right")
+        mtf_table.add_column("Signal")
+        for row in mtf_sma200["timeframes"]:
+            sma_str = f"{row['sma200']:,.2f}" if row["sma200"] is not None else "N/A"
+            dist_str = f"{row['distance_pct']:+.2f}%" if row["distance_pct"] is not None else "N/A"
+            sig_str = (
+                f"{row['position']} ({row['status']})"
+                if row["sma200"] is not None
+                else "Insufficient Data"
+            )
+            mtf_table.add_row(
+                row["label"],
+                row["lookback"],
+                row["horizon"],
+                sma_str,
+                dist_str,
+                sig_str,
+            )
+        console.print(mtf_table)
+        console.print(
+            f"MTF 200 SMA Alignment: {mtf_sma200['alignment_label']} "
+            f"({mtf_sma200['bullish_count']}/{mtf_sma200['available_count']} Bullish | "
+            f"Intraday: {mtf_sma200['intraday_bias']} | Positional: {mtf_sma200['positional_bias']})"
+        )
     console.print(f"Market Regime: {trend.regime.replace('_', ' ').title()}")
     console.print(f"Trend Score: {trend.trend_score.value:.1f}")
     console.print(f"Confidence: {trend.confidence.value:.0%} [Grade: {trend.confidence.grade}]")

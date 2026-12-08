@@ -8,10 +8,12 @@ from typing import Any
 import urllib.parse
 
 from pie.market.indicators.engine import IndicatorEngine
+from pie.market.indicators.multi_timeframe_sma import MultiTimeframeSMA200Analyzer
 from pie.market.strategy import StrategyRecommendation, StrategyType, score_all_strategies, select_strategy
 from pie.market.trade_estimate import estimate_trade
 from pie.market.trend.engine import TrendEngine
-from pie.market_data.csv_loader import save_market_data
+from pie.market_data.csv_loader import load_cached_market_data, save_market_data
+from pie.market_data.exceptions import MarketDataError
 from pie.market_data.snapshots import SnapshotBuilder
 from pie.providers.news import StockNewsProvider
 from pie.providers.search import TickerSearchProvider
@@ -108,22 +110,30 @@ def _compute_cash_trade_setup(
     }
 
 
-def analyze_symbol(symbol: str) -> dict[str, Any]:
+def analyze_symbol(symbol: str, *, include_mtf_sma: bool = True) -> dict[str, Any]:
     """Execute complete end-to-end market analysis and option trade structuring for a symbol."""
     sym_upper = symbol.strip().upper()
     if not sym_upper:
         raise ValueError("Symbol cannot be empty.")
 
     # Determine provider & VIX symbol
-    is_us = sym_upper in {"SPY", "QQQ"} or (not sym_upper.endswith(".NS") and not sym_upper.endswith(".BO") and not sym_upper.startswith("^NSE"))
+    is_us = sym_upper in {"SPY", "QQQ"} or (not sym_upper.endswith(".NS") and not sym_upper.endswith(".BO") and not sym_upper.startswith("^NSE") and not sym_upper.startswith("^BSE"))
     vix_symbol = "^VIX" if is_us else "^INDIAVIX"
     fallback_vix = 20.0 if is_us else 15.0
 
     provider = YahooFinanceProvider(UrllibHTTPClient())
     
-    # 1. Fetch OHLCV price history & save to local cache
-    fetched_data = provider.fetch_history(sym_upper, period="2y", interval="1d")
-    history = save_market_data(sym_upper, fetched_data)
+    # 1. Fetch OHLCV price history & save to local cache (fallback to local CSV if offline)
+    used_cached_daily = False
+    try:
+        fetched_data = provider.fetch_history(sym_upper, period="2y", interval="1d")
+        history = save_market_data(sym_upper, fetched_data)
+    except MarketDataError:
+        cached_data = load_cached_market_data(sym_upper)
+        if cached_data is None or cached_data.height < 200:
+            raise
+        history = cached_data
+        used_cached_daily = True
     
     # 2. Fetch VIX data
     annualized_vix = fallback_vix
@@ -266,6 +276,18 @@ def analyze_symbol(symbol: str) -> dict[str, Any]:
         if res.value is not None
     }
 
+    mtf_sma200: dict[str, Any] | None = None
+    if include_mtf_sma:
+        mtf_analyzer = MultiTimeframeSMA200Analyzer(
+            lambda: YahooFinanceProvider(UrllibHTTPClient(timeout_seconds=6.0))
+        )
+        mtf_sma200 = mtf_analyzer.analyze(
+            sym_upper,
+            float(snapshot.last_price),
+            daily_history=history,
+            fetch_remote=not used_cached_daily,
+        )
+
     # Format rules (passed vs failed)
     rules_eval = []
     for rule_name in trend_analysis.passed_rules:
@@ -402,6 +424,7 @@ def analyze_symbol(symbol: str) -> dict[str, Any]:
             if fit.score >= 40.0
         ],
         "indicators": indicator_summary,
+        "multi_timeframe_sma200": mtf_sma200,
         "rules": rules_eval,
         "news": [
             {

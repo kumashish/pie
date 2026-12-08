@@ -6,17 +6,8 @@ concurrency:
 
 on:
   schedule:
-    # Every hour, Sun 8:30 PM ET through Fri 3:30 PM ET (continuous overnight
-    # coverage, no gap). Anchored to EDT (UTC-4), the currently-active US
-    # Eastern offset — this needs to be shifted to UTC-5 manually when the
-    # US switches to EST (~early Nov) and back to UTC-4 in March.
-    #
-    # Converting ET->UTC and accounting for the weekday rollover collapses
-    # to just two ranges:
-    #   - every hour Mon-Thu UTC (covers Sun 8:30PM ET onward, continuously)
-    #   - hours 00:30-19:30 UTC on Fri (covers up to Fri 3:30 PM ET)
-    - cron: "30 * * * 1-4"
-    - cron: "30 0-19 * * 5"
+    # Hourly during US session: 4:00 PM IST to 2:30 AM IST (10:30 UTC to 21:00 UTC, Mon-Fri)
+    - cron: "30 10-21 * * 1-5"
   workflow_dispatch:
 
 permissions:
