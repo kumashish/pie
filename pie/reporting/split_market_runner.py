@@ -109,6 +109,7 @@ def generate_market_readme(market_type: str = "india", docs_dir: Path = Path("do
                         # Persist entry price so subsequent runs track ongoing performance
                         saved_state["cash_entry"] = c_entry
                         saved_state["cash_direction"] = c_direction
+                        state_file.parent.mkdir(parents=True, exist_ok=True)
                         state_file.write_text(json.dumps(saved_state, indent=2), encoding="utf-8")
 
                     c_sl = float(cash_setup.get("stop_loss", c_entry * 0.95))
