@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   analyze-us-market:
@@ -42,17 +42,12 @@ jobs:
       - name: Update README snapshot
         run: uv run pie readme update-readme-snapshot
 
-      - name: Commit and push market reports
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-
-          git add reports/market/ state/ README.md
-
-          if git diff --cached --quiet; then
-            echo "No report changes."
-            exit 0
-          fi
-
-          git commit -m "chore: store US market reports and README snapshot"
-          git push
+      - name: Upload market reports artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: us-market-reports
+          path: |
+            reports/market
+            state
+            README.md
+          retention-days: 7
