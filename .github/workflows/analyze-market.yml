@@ -6,8 +6,8 @@ concurrency:
 
 on:
   schedule:
-    # Every hour from 10:20 AM to 3:20 PM IST (Mon-Fri)
-    - cron: "50 4-9 * * 1-5"
+    # Hourly during Indian trading hours: 9:45 AM to 3:45 PM IST (Mon-Fri)
+    - cron: "15 4-10 * * 1-5"
 
   workflow_dispatch:
     inputs:
@@ -46,8 +46,12 @@ jobs:
       - name: Update NSE most active symbols
         run: |
           python - <<'PY'
-          import os, re, urllib.request, json
-          def fetch_active_symbols(output_path=None, limit=10):
+          import re, urllib.request
+          from pathlib import Path
+
+          EXCLUDED_TOKENS = {"NIFTY", "BANKNIFTY", "FINNIFTY", "MIDCPNIFTY", "SENSEX", "INDIAVIX"}
+
+          def fetch_active_symbols(output_path="config/market_symbols.txt", limit=10):
               url = "https://www.nseindia.com/market-data/most-active-underlying"
               headers = {
                   "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36",
@@ -60,30 +64,43 @@ jobs:
               except Exception as e:
                   print(f"[Warning] Failed to fetch NSE active symbols: {e}")
                   return []
-              candidates = re.findall(r">\\s*([A-Z]{2,5})\\s*</a>", html)
+
+              candidates = re.findall(r'href="[^"]*[?&]symbol=([A-Z0-9&-]{2,20})"', html)
+              if not candidates:
+                  candidates = re.findall(r'"symbol"\s*:\s*"([A-Z0-9&-]{2,20})"', html)
+
               seen = set()
               symbols = []
               for sym in candidates:
-                  if sym not in seen:
-                      seen.add(sym)
-                      symbols.append(sym)
+                  if sym in EXCLUDED_TOKENS or sym in seen:
+                      continue
+                  seen.add(sym)
+                  symbols.append(sym)
                   if len(symbols) >= limit:
                       break
+
               symbols_ns = [f"{s}.NS" for s in symbols]
               existing_symbols = set()
-              if os.path.exists(output_path):
-                  with open(output_path, "r", encoding="utf-8") as f:
-                      existing_symbols = {line.strip() for line in f if line.strip() and not line.startswith("#")}
-              merged_symbols = list(existing_symbols.union(symbols_ns))
-              print(f"[Info] Merged {len(symbols_ns)} active symbols with existing {len(existing_symbols)} symbols")
-              # Append active symbols if not already present
-              with open(output_path, "a", encoding="utf-8") as f:
-                  for sym in symbols_ns:
-                      if sym not in existing_symbols:
-                          f.write(f"\n{sym}")
-              return merged_symbols
+              path = Path(output_path) if output_path else None
+              if path and path.exists():
+                  for line in path.read_text(encoding="utf-8").splitlines():
+                      stripped = line.strip()
+                      if stripped and not stripped.startswith("#"):
+                          existing_symbols.update(stripped.split())
+
+              new_symbols = [sym for sym in symbols_ns if sym not in existing_symbols]
+              print(f"[Info] Found {len(symbols_ns)} active symbols ({len(new_symbols)} new vs {len(existing_symbols)} existing)")
+
+              if path and new_symbols:
+                  existing_text = path.read_text(encoding="utf-8") if path.exists() else ""
+                  prefix = "" if not existing_text or existing_text.endswith("\n") else "\n"
+                  with path.open("a", encoding="utf-8") as f:
+                      f.write(prefix + "\n".join(new_symbols) + "\n")
+
+              return sorted(existing_symbols.union(symbols_ns))
+
           if __name__ == "__main__":
-              fetch_active_symbols()
+              fetch_active_symbols("config/market_symbols.txt")
           PY
 
       - name: Analyze market
@@ -145,25 +162,52 @@ jobs:
           if [ -n "$FAILED_SYMBOLS" ]; then
             echo "FAILED_SYMBOLS=$FAILED_SYMBOLS" >> "$GITHUB_ENV"
           fi
+          echo "ANALYZED_SYMBOLS=$(echo $SYMBOLS | xargs || true)" >> "$GITHUB_ENV"
 
       - name: Follow high‑conviction signals
         if: always()
         run: |
           python - <<'PY'
           import json, os, subprocess
-          path = os.path.join(os.path.dirname(__file__), '..', '..', 'pie', 'reporting', 'high_score_signals.json')
+          from pathlib import Path
+
+          def is_indian_symbol(sym: str) -> bool:
+              s = sym.strip().upper()
+              return (
+                  s.endswith(".NS")
+                  or s.endswith(".BO")
+                  or s.startswith("^NSE")
+                  or s.startswith("^BSE")
+                  or "NIFTY" in s
+              )
+
+          path = Path("pie/reporting/high_score_signals.json")
           try:
-            with open(path, 'r', encoding='utf-8') as f:
-                data = json.load(f)
+              data = json.loads(path.read_text(encoding="utf-8"))
           except FileNotFoundError:
-            data = []
-          open_symbols = [item['symbol'] for item in data if item.get('status') == 'open']
-          if not open_symbols:
-            print('No open high‑conviction alerts.')
+              data = []
+
+          already_analyzed = {s.upper() for s in os.environ.get("ANALYZED_SYMBOLS", "").split()}
+          seen = set()
+          follow_symbols = []
+          for item in data:
+              if item.get("status") != "open":
+                  continue
+              sym = str(item.get("symbol", "")).strip()
+              if not sym or not is_indian_symbol(sym):
+                  continue
+              sym_upper = sym.upper()
+              if sym_upper in already_analyzed or sym_upper in seen:
+                  continue
+              seen.add(sym_upper)
+              follow_symbols.append(sym)
+
+          if not follow_symbols:
+              print("No additional open Indian high-conviction alerts to follow.")
           else:
-            print('Following open high‑conviction alerts:', open_symbols)
-            for sym in open_symbols:
-                subprocess.run(['uv', 'run', 'pie', 'analyze-market', sym], check=False)
+              print("Following open Indian high-conviction alerts:", follow_symbols)
+              for sym in follow_symbols:
+                  subprocess.run(["uv", "run", "pie", "analyze-market", sym], check=False)
           PY
 
       - name: Update README snapshot
