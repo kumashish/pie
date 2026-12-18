@@ -2,6 +2,7 @@
 
 from datetime import UTC, datetime
 from decimal import Decimal
+import os
 from pathlib import Path
 from typing import Annotated
 
@@ -134,6 +135,13 @@ def analyze_market(
     mtf: Annotated[
         bool, typer.Option("--mtf/--no-mtf", help="Evaluate 200 SMA across 1m-1mo timeframes.")
     ] = True,
+    defer_alerts: Annotated[
+        bool,
+        typer.Option(
+            "--defer-alerts",
+            help="Queue alerts instead of sending immediately (or set PIE_DEFER_ALERTS=1).",
+        ),
+    ] = False,
 ) -> None:
     """Fetch market data, persist/append to local CSV cache, and calculate indicators."""
     used_cached_daily = False
@@ -250,9 +258,18 @@ def analyze_market(
     }
     upsert_snapshot_entry(Path("reports/market/snapshot.json"), market_row)
 
-    # Dispatch real-time Telegram alert if signal is NEW or an EXIT/REVIEW trigger
+    # Dispatch or queue real-time Telegram alert if signal is NEW or an EXIT/REVIEW trigger
     if signal_label == "New" or should_exit:
-        NotificationDispatcher().dispatch_high_conviction_alert(market_row)
+        should_defer = defer_alerts or os.environ.get("PIE_DEFER_ALERTS", "").strip().lower() in {
+            "1",
+            "true",
+            "yes",
+        }
+        dispatcher = NotificationDispatcher()
+        if should_defer:
+            dispatcher.queue_high_conviction_alert(market_row, is_exit=should_exit)
+        else:
+            dispatcher.dispatch_high_conviction_alert(market_row)
     table = Table(title=f"Market Snapshot: {symbol}")
     table.add_column("Indicator")
     table.add_column("Value", justify="right")
@@ -386,6 +403,23 @@ def serve(
         except Exception:
             pass
     start_web_server(port=port)
+
+
+@app.command("dispatch-alerts")
+def dispatch_alerts(
+    queue_path: Annotated[
+        Path | None, typer.Option(help="Path to the queued alerts JSON file.")
+    ] = None,
+    max_messages: Annotated[
+        int, typer.Option(help="Maximum number of Telegram alert messages to send.")
+    ] = 3,
+) -> None:
+    """Flush queued high-conviction alerts, sending at most max_messages top-ranked alerts."""
+    dispatched = NotificationDispatcher(max_telegram_messages=max_messages).flush_queued_alerts(
+        queue_path=queue_path,
+        max_messages=max_messages,
+    )
+    console.print(f"Dispatched {len(dispatched)} high-conviction alert(s).")
 
 
 def main() -> None:

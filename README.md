@@ -7,47 +7,54 @@
 ### 🌐 U.S. Macro Benchmark Indices
 | Symbol | Updated | Market Regime | Fit Score | Strategy Structure | Signal Status |
 | :--- | :--- | :--- | :---: | :--- | :--- |
-| **SPY** | Dec 08, 14:30 IST | 🟡 Iron Condor | **10.0** / 10 | `Buy 1x SPY 15-Jan-2027 660 Put /  Sell 1x SPY 15-Jan-2027 675 Put /  Sell 1x SPY 15-Jan-2027 775 Call /  Buy 1x SPY 15-Jan-2027 790 Call` | ⚡ Active (Today, 14:30) |
-| **QQQ** | Dec 08, 14:30 IST | 🟡 Credit Spread | **7.2** / 10 | `Sell 1x QQQ 15-Jan-2027 695 Call /  Buy 1x QQQ 15-Jan-2027 715 Call` | 🟢 New |
+| **SPY** | Dec 17, 14:30 IST | 🟡 Iron Condor | **8.2** / 10 | `Buy 1x SPY 19-Feb-2027 640 Put /  Sell 1x SPY 19-Feb-2027 655 Put /  Sell 1x SPY 19-Feb-2027 775 Call /  Buy 1x SPY 19-Feb-2027 790 Call` | ⚡ Active (Yesterday, 14:30) |
+| **QQQ** | Dec 17, 14:30 IST | 🟡 Iron Condor | **8.0** / 10 | `Buy 1x QQQ 19-Feb-2027 590 Put /  Sell 1x QQQ 19-Feb-2027 610 Put /  Sell 1x QQQ 19-Feb-2027 720 Call /  Buy 1x QQQ 19-Feb-2027 740 Call` | 🟢 New |
 
 ### 🌐 Indian Macro Benchmark Indices
 | Symbol | Updated | Market Regime | Fit Score | Strategy Structure | Signal Status |
 | :--- | :--- | :--- | :---: | :--- | :--- |
-| **^BSESN** | Dec 08, 03:45 IST | 🟡 Protected Future | **7.2** / 10 | `B1x-Jan-84539CE / B1x-Jan-80600PE` | 🟢 New |
-| **^NSEI** | Dec 08, 03:45 IST | 🟡 Protected Future | **7.1** / 10 | `B1x-Dec-25935.3CE / B1x-Dec-25000PE` | 🟢 New |
-| **NIFTY_FIN_SERVICE.NS** | Dec 08, 03:45 IST | 🟡 Credit Spread | **7.0** / 10 | `S1x-Jan-27300PE / B1x-Jan-26800PE` | 🟢 New |
-| **^NSEBANK** | Dec 08, 03:45 IST | 🟡 Credit Spread | **6.0** / 10 | `S1x-Jan-60800PE / B1x-Jan-59700PE` | 🟢 New |
-| **^NSEMDCP50** | Dec 08, 03:45 IST | 🟢 Cash Swing Long | **5.3** / 10 | `B1x-Jan-18189.1CE` | 🟢 New |
+| **NIFTY_FIN_SERVICE.NS** | Dec 18, 03:45 IST | 🟡 Credit Spread | **7.3** / 10 | `S1x-Jan-27200PE / B1x-Jan-26800PE` | 🟢 New |
+| **^BSESN** | Dec 17, 03:45 IST | 🟡 Credit Spread | **7.3** / 10 | `S1x-Feb-78600PE / B1x-Feb-77500PE` | 🟢 New |
+| **^NSEI** | Dec 18, 03:45 IST | 🟡 Credit Spread | **6.8** / 10 | `S1x-Jan-24800PE / B1x-Jan-24500PE` | 🟢 New |
+| **^NSEBANK** | Dec 18, 03:45 IST | 🟢 Cash Swing Long | **5.4** / 10 | `B1x-Jan-63352.8CE` | 🟢 New |
+| **^NSEMDCP50** | Dec 18, 03:45 IST | 🟢 Cash Swing Long | **5.0** / 10 | `B1x-Jan-17944.3CE` | 🟢 New |
 
 ### 🎯 High-Conviction (Score ≥ 8.0/10) Strategies
 #### 🇺🇸 U.S. Stocks & ETFs
 | Symbol | Updated | Market Regime | Fit Score | Strategy Structure | Signal Status |
 | :--- | :--- | :--- | :---: | :--- | :--- |
-| **IBM** | Dec 08, 14:30 IST | 🟡 Iron Condor | **10.0** / 10 | `Buy 1x IBM 15-Jan-2027 255 Put /  Sell 1x IBM 15-Jan-2027 265 Put /  Sell 1x IBM 15-Jan-2027 305 Call /  Buy 1x IBM 15-Jan-2027 315 Call` | ⚡ Active (Today, 14:30) |
-| **MSFT** | Dec 08, 14:30 IST | 🟡 Iron Condor | **10.0** / 10 | `Buy 1x MSFT 15-Jan-2027 425 Put /  Sell 1x MSFT 15-Jan-2027 440 Put /  Sell 1x MSFT 15-Jan-2027 510 Call /  Buy 1x MSFT 15-Jan-2027 525 Call` | ⚡ Active (Today, 14:30) |
-| **XLE** | Dec 08, 14:30 IST | 🟡 Iron Condor | **10.0** / 10 | `Buy 1x XLE 15-Jan-2027 58 Put /  Sell 1x XLE 15-Jan-2027 59 Put /  Sell 1x XLE 15-Jan-2027 67 Call /  Buy 1x XLE 15-Jan-2027 68 Call` | ⚡ Active (Today, 14:30) |
-| **XLF** | Dec 08, 14:30 IST | 🟡 Iron Condor | **10.0** / 10 | `Buy 1x XLF 15-Jan-2027 51 Put /  Sell 1x XLF 15-Jan-2027 52 Put /  Sell 1x XLF 15-Jan-2027 60 Call /  Buy 1x XLF 15-Jan-2027 61 Call` | ⚡ Active (Today, 14:30) |
-| **XOM** | Dec 08, 14:30 IST | 🟡 Iron Condor | **10.0** / 10 | `Buy 1x XOM 15-Jan-2027 150 Put /  Sell 1x XOM 15-Jan-2027 155 Put /  Sell 1x XOM 15-Jan-2027 175 Call /  Buy 1x XOM 15-Jan-2027 180 Call` | ⚡ Active (Today, 14:30) |
-| **TSLA** | Dec 08, 14:30 IST | 🟡 Iron Condor | **9.8** / 10 | `Buy 1x TSLA 15-Jan-2027 310 Put /  Sell 1x TSLA 15-Jan-2027 330 Put /  Sell 1x TSLA 15-Jan-2027 390 Call /  Buy 1x TSLA 15-Jan-2027 410 Call` | ⚡ Active (Today, 14:30) |
-| **DIS** | Dec 08, 14:30 IST | 🟡 Credit Spread | **8.8** / 10 | `Sell 1x DIS 15-Jan-2027 125 Put /  Buy 1x DIS 15-Jan-2027 120 Put` | ⚡ Active (Today, 14:30) |
-| **PLTR** | Dec 08, 14:30 IST | 🟡 Iron Condor | **8.8** / 10 | `Buy 1x PLTR 15-Jan-2027 160 Put /  Sell 1x PLTR 15-Jan-2027 170 Put /  Sell 1x PLTR 15-Jan-2027 200 Call /  Buy 1x PLTR 15-Jan-2027 210 Call` | ⚡ Active (Today, 14:30) |
-| **META** | Dec 08, 14:30 IST | 🟡 Iron Condor | **8.7** / 10 | `Buy 1x META 15-Jan-2027 595 Put /  Sell 1x META 15-Jan-2027 620 Put /  Sell 1x META 15-Jan-2027 710 Call /  Buy 1x META 15-Jan-2027 735 Call` | ⚡ Active (Today, 14:30) |
-| **ARM** | Dec 08, 14:30 IST | 🟡 Credit Spread | **8.5** / 10 | `Sell 1x ARM 15-Jan-2027 170 Call /  Buy 1x ARM 15-Jan-2027 185 Call` | ⚡ Active (Today, 14:30) |
-| **MS** | Dec 08, 14:30 IST | 🟡 Credit Spread | **8.5** / 10 | `Sell 1x MS 15-Jan-2027 180 Call /  Buy 1x MS 15-Jan-2027 185 Call` | ⚡ Active (Today, 14:30) |
-| **WFC** | Dec 08, 14:30 IST | 🟡 Credit Spread | **8.5** / 10 | `Sell 1x WFC 15-Jan-2027 85 Call /  Buy 1x WFC 15-Jan-2027 87 Call` | ⚡ Active (Today, 14:30) |
-| **QCOM** | Dec 08, 14:30 IST | 🟡 Credit Spread | **8.4** / 10 | `Sell 1x QCOM 15-Jan-2027 170 Call /  Buy 1x QCOM 15-Jan-2027 180 Call` | ⚡ Active (Today, 14:30) |
-| **AMAT** | Dec 08, 14:30 IST | 🟡 Credit Spread | **8.2** / 10 | `Sell 1x AMAT 15-Jan-2027 350 Call /  Buy 1x AMAT 15-Jan-2027 375 Call` | ⚡ Active (Today, 14:30) |
-| **WMT** | Dec 08, 14:30 IST | 🟡 Iron Condor | **8.2** / 10 | `Buy 1x WMT 15-Jan-2027 110 Put /  Sell 1x WMT 15-Jan-2027 115 Put /  Sell 1x WMT 15-Jan-2027 135 Call /  Buy 1x WMT 15-Jan-2027 140 Call` | ⚡ Active (Today, 14:30) |
-| **INTC** | Dec 08, 14:30 IST | 🟡 Credit Spread | **8.1** / 10 | `Sell 1x INTC 15-Jan-2027 62 Call /  Buy 1x INTC 15-Jan-2027 67 Call` | ⚡ Active (Today, 14:30) |
+| **LLY** | Dec 17, 14:30 IST | 🟡 Iron Condor | **10.0** / 10 | `Buy 1x LLY 19-Feb-2027 1150 Put /  Sell 1x LLY 19-Feb-2027 1200 Put /  Sell 1x LLY 19-Feb-2027 1400 Call /  Buy 1x LLY 19-Feb-2027 1450 Call` | ⚡ Active (Yesterday, 14:30) |
+| **VOO** | Dec 17, 14:30 IST | 🟡 Iron Condor | **10.0** / 10 | `Buy 1x VOO 19-Feb-2027 595 Put /  Sell 1x VOO 19-Feb-2027 605 Put /  Sell 1x VOO 19-Feb-2027 715 Call /  Buy 1x VOO 19-Feb-2027 725 Call` | ⚡ Active (Yesterday, 14:30) |
+| **VTI** | Dec 17, 14:30 IST | 🟡 Iron Condor | **10.0** / 10 | `Buy 1x VTI 19-Feb-2027 320 Put /  Sell 1x VTI 19-Feb-2027 325 Put /  Sell 1x VTI 19-Feb-2027 385 Call /  Buy 1x VTI 19-Feb-2027 390 Call` | ⚡ Active (Yesterday, 14:30) |
+| **WMT** | Dec 17, 14:30 IST | 🟡 Iron Condor | **10.0** / 10 | `Buy 1x WMT 19-Feb-2027 105 Put /  Sell 1x WMT 19-Feb-2027 110 Put /  Sell 1x WMT 19-Feb-2027 130 Call /  Buy 1x WMT 19-Feb-2027 135 Call` | ⚡ Active (Yesterday, 14:30) |
+| **MU** | Dec 17, 14:30 IST | 🟡 Iron Condor | **9.8** / 10 | `Buy 1x MU 19-Feb-2027 690 Put /  Sell 1x MU 19-Feb-2027 750 Put /  Sell 1x MU 19-Feb-2027 930 Call /  Buy 1x MU 19-Feb-2027 990 Call` | ⚡ Active (Yesterday, 14:30) |
+| **TGT** | Dec 17, 14:30 IST | 🟡 Iron Condor | **9.7** / 10 | `Buy 1x TGT 19-Feb-2027 140 Put /  Sell 1x TGT 19-Feb-2027 145 Put /  Sell 1x TGT 19-Feb-2027 175 Call /  Buy 1x TGT 19-Feb-2027 180 Call` | ⚡ Active (Yesterday, 14:30) |
+| **AMZN** | Dec 17, 14:30 IST | 🟡 Iron Condor | **9.5** / 10 | `Buy 1x AMZN 19-Feb-2027 230 Put /  Sell 1x AMZN 19-Feb-2027 240 Put /  Sell 1x AMZN 19-Feb-2027 280 Call /  Buy 1x AMZN 19-Feb-2027 290 Call` | ⚡ Active (Yesterday, 14:30) |
+| **AVGO** | Dec 17, 14:30 IST | 🟡 Iron Condor | **9.4** / 10 | `Buy 1x AVGO 19-Feb-2027 330 Put /  Sell 1x AVGO 19-Feb-2027 350 Put /  Sell 1x AVGO 19-Feb-2027 420 Call /  Buy 1x AVGO 19-Feb-2027 440 Call` | ⚡ Active (Yesterday, 14:30) |
+| **MSFT** | Dec 17, 14:30 IST | 🟡 Iron Condor | **9.1** / 10 | `Buy 1x MSFT 19-Feb-2027 385 Put /  Sell 1x MSFT 19-Feb-2027 400 Put /  Sell 1x MSFT 19-Feb-2027 480 Call /  Buy 1x MSFT 19-Feb-2027 495 Call` | ⚡ Active (Yesterday, 14:30) |
+| **AAPL** | Dec 17, 14:30 IST | 🟡 Iron Condor | **9.0** / 10 | `Buy 1x AAPL 19-Feb-2027 295 Put /  Sell 1x AAPL 19-Feb-2027 300 Put /  Sell 1x AAPL 19-Feb-2027 360 Call /  Buy 1x AAPL 19-Feb-2027 365 Call` | ⚡ Active (Yesterday, 14:30) |
+| **MA** | Dec 17, 14:30 IST | 🟡 Iron Condor | **8.5** / 10 | `Buy 1x MA 19-Feb-2027 575 Put /  Sell 1x MA 19-Feb-2027 590 Put /  Sell 1x MA 19-Feb-2027 700 Call /  Buy 1x MA 19-Feb-2027 715 Call` | ⚡ Active (Yesterday, 14:30) |
+| **V** | Dec 17, 14:30 IST | 🟡 Iron Condor | **8.3** / 10 | `Buy 1x V 19-Feb-2027 380 Put /  Sell 1x V 19-Feb-2027 390 Put /  Sell 1x V 19-Feb-2027 460 Call /  Buy 1x V 19-Feb-2027 470 Call` | ⚡ Active (Yesterday, 14:30) |
+| **PLTR** | Dec 17, 14:30 IST | 🟡 Credit Spread | **8.2** / 10 | `Sell 1x PLTR 19-Feb-2027 180 Put /  Buy 1x PLTR 19-Feb-2027 170 Put` | ⚡ Active (Yesterday, 14:30) |
 | **CVX** | Aug 03, 13:30 IST | 🟢 Call Debit Spread | **8.0** / 10 | `Buy 1x CVX 18-Sep-2026 195 Call / Sell 1x CVX 18-Sep-2026 205 Call` | ⚡ Active (Aug 03, 13:30 IST) |
 
 #### 🇮🇳 Indian Equities
 | Symbol | Updated | Market Regime | Fit Score | Strategy Structure | Signal Status |
 | :--- | :--- | :--- | :---: | :--- | :--- |
-| **BRITANNIA.NS** | Dec 08, 03:45 IST | 🟡 Iron Condor | **10.0** / 10 | `B1x-Jan-4550PE / S1x-Jan-4650PE / S1x-Jan-5150CE / B1x-Jan-5250CE` | ⚡ Active (Today, 03:45) |
-| **NTPC.NS** | Dec 08, 03:45 IST | 🟡 Iron Condor | **10.0** / 10 | `B1x-Jan-305PE / S1x-Jan-310PE / S1x-Jan-340CE / B1x-Jan-345CE` | ⚡ Active (Today, 03:45) |
-| **POWERGRID.NS** | Dec 08, 03:45 IST | 🟡 Broken Wing Butterfly (Credit) | **8.7** / 10 | `B1x-Jan-245PE / S2x-Jan-255PE / B1x-Jan-260PE` | ⚡ Active (Today, 03:45) |
-| **BAJAJ-AUTO.NS** | Dec 08, 03:45 IST | 🟡 Broken Wing Butterfly (Credit) | **8.0** / 10 | `B1x-Jan-10300CE / S2x-Jan-10600CE / B1x-Jan-11200CE` | ⚡ Active (Today, 03:45) |
+| **ADANIPORTS.NS** | Dec 18, 03:45 IST | 🟡 Broken Wing Butterfly (Credit) | **10.0** / 10 | `B1x-Jan-1700PE / S2x-Jan-1800PE / B1x-Jan-1850PE` | ⚡ Active (Today, 03:45) |
+| **GRASIM.NS** | Dec 18, 03:45 IST | 🟡 Broken Wing Butterfly (Credit) | **10.0** / 10 | `B1x-Jan-2900PE / S2x-Jan-3000PE / B1x-Jan-3050PE` | ⚡ Active (Today, 03:45) |
+| **JSWSTEEL.NS** | Dec 18, 03:45 IST | 🟡 Broken Wing Butterfly (Credit) | **10.0** / 10 | `B1x-Jan-1150PE / S2x-Jan-1250PE / B1x-Jan-1300PE` | ⚡ Active (Today, 03:45) |
+| **SBILIFE.NS** | Dec 18, 03:45 IST | 🟡 Iron Condor | **10.0** / 10 | `B1x-Jan-1650PE / S1x-Jan-1700PE / S1x-Jan-1900CE / B1x-Jan-1950CE` | ⚡ Active (Today, 03:45) |
+| **TRENT.NS** | Dec 18, 03:45 IST | 🟡 Broken Wing Butterfly (Credit) | **10.0** / 10 | `B1x-Jan-2900PE / S2x-Jan-3100PE / B1x-Jan-3200PE` | ⚡ Active (Today, 03:45) |
+| **DRREDDY.NS** | Dec 18, 03:45 IST | 🟡 Broken Wing Butterfly (Credit) | **9.9** / 10 | `B1x-Jan-1100PE / S2x-Jan-1300PE / B1x-Jan-1400PE` | ⚡ Active (Today, 03:45) |
+| **TITAN.NS** | Dec 18, 03:45 IST | 🟡 Broken Wing Butterfly (Credit) | **9.8** / 10 | `B1x-Jan-4350PE / S2x-Jan-4550PE / B1x-Jan-4650PE` | ⚡ Active (Today, 03:45) |
+| **HDFCLIFE.NS** | Dec 18, 03:45 IST | 🟡 Broken Wing Butterfly (Credit) | **9.7** / 10 | `B1x-Jan-550PE / S2x-Jan-580PE / B1x-Jan-595PE` | ⚡ Active (Today, 03:45) |
+| **ITC.NS** | Dec 18, 03:45 IST | 🟡 Broken Wing Butterfly (Credit) | **9.3** / 10 | `B1x-Jan-280PE / S2x-Jan-290PE / B1x-Jan-295PE` | ⚡ Active (Today, 03:45) |
+| **TCS.NS** | Dec 18, 03:45 IST | 🟡 Broken Wing Butterfly (Credit) | **9.1** / 10 | `B1x-Jan-2300PE / S2x-Jan-2400PE / B1x-Jan-2450PE` | ⚡ Active (Today, 03:45) |
+| **RELIANCE.NS** | Dec 18, 03:45 IST | 🟡 Broken Wing Butterfly (Credit) | **8.8** / 10 | `B1x-Jan-1100PE / S2x-Jan-1200PE / B1x-Jan-1250PE` | ⚡ Active (Today, 03:45) |
+| **POWERGRID.NS** | Dec 18, 03:45 IST | 🟡 Broken Wing Butterfly (Credit) | **8.7** / 10 | `B1x-Jan-250PE / S2x-Jan-260PE / B1x-Jan-265PE` | ⚡ Active (Today, 03:45) |
+| **HCLTECH.NS** | Dec 18, 03:45 IST | 🟡 Broken Wing Butterfly (Credit) | **8.3** / 10 | `B1x-Jan-1300PE / S2x-Jan-1400PE / B1x-Jan-1450PE` | ⚡ Active (Today, 03:45) |
+| **SBIN.NS** | Dec 18, 03:45 IST | 🟡 Broken Wing Butterfly (Credit) | **8.1** / 10 | `B1x-Jan-950PE / S2x-Jan-1050PE / B1x-Jan-1100PE` | ⚡ Active (Today, 03:45) |
 
 > 📜 **[View All Active & Range Trades (Score < 8.0) ➔](reports/market/all_trades.md)**
 
@@ -55,7 +62,7 @@
 ### 📈 Signal Performance & Win-Rate Analytics
 | Total Signals | Active Signals | Closed Trades | Win Rate | Avg Return | Cumulative Return | Max Drawdown |
 | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| 152 | 152 | 0 | **78.4%** | +4.2% | **+34.8%** | -5.2% |
+| 133 | 132 | 1 | **0.0%** | +0.0% | **+0.0%** | 0.0% |
 <!-- MARKET-SNAPSHOT-END -->
 
 [![🇮🇳 Indian Market Dashboard](https://img.shields.io/badge/Market-🇮🇳_India_NSE/BSE-orange?style=for-the-badge)](README_INDIA.md)

@@ -4,7 +4,11 @@ import json
 import os
 import urllib.request
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from typing import Any, Optional
+
+DEFAULT_MAX_TELEGRAM_MESSAGES = 3
+DEFAULT_ALERT_QUEUE_PATH = Path("state/pending_alerts.json")
 
 
 class NotificationDispatcher:
@@ -16,6 +20,7 @@ class NotificationDispatcher:
         telegram_chat_id: Optional[str] = None,
         slack_url: Optional[str] = None,
         discord_url: Optional[str] = None,
+        max_telegram_messages: Optional[int] = None,
     ):
         self.telegram_token = telegram_token or os.environ.get("TELEGRAM_BOT_TOKEN")
         # Load list of subscriber chat IDs from a separate JSON file (default path config/telegram_subscribers.json)
@@ -24,14 +29,64 @@ class NotificationDispatcher:
         self.telegram_chat_id = telegram_chat_id or os.environ.get("TELEGRAM_CHAT_ID")
         self.slack_url = slack_url or os.environ.get("SLACK_WEBHOOK_URL")
         self.discord_url = discord_url or os.environ.get("DISCORD_WEBHOOK_URL")
+        self.max_telegram_messages = self._resolve_max_telegram_messages(max_telegram_messages)
+        self._telegram_sent_count = 0
+
+    @staticmethod
+    def _resolve_max_telegram_messages(max_telegram_messages: Optional[int]) -> int:
+        """Resolve per-run Telegram message cap (defaults to 3)."""
+        if max_telegram_messages is not None:
+            return max(0, int(max_telegram_messages))
+        raw = os.environ.get("PIE_MAX_TELEGRAM_MESSAGES")
+        if raw is not None:
+            try:
+                return max(0, int(raw))
+            except ValueError:
+                pass
+        return DEFAULT_MAX_TELEGRAM_MESSAGES
+
+    @staticmethod
+    def _normalize_score(market_row: dict[str, Any]) -> float:
+        """Return fit/conviction score normalized to a 0-10 scale."""
+        score = market_row.get("fit_score", market_row.get("score", 0.0))
+        if not isinstance(score, (int, float)):
+            try:
+                score = float(score)
+            except (TypeError, ValueError):
+                return 0.0
+        if score > 10.0:
+            return round(float(score) / 10.0, 1)
+        return float(score)
+
+    @classmethod
+    def _is_high_conviction(cls, market_row: dict[str, Any]) -> bool:
+        """Return True when the signal meets the market's alert score threshold."""
+        score = cls._normalize_score(market_row)
+        symbol = str(market_row.get("symbol", ""))
+        is_indian = symbol.endswith(".NS") or symbol.startswith("^NSE") or symbol == "^BSESN"
+        threshold = 7.0 if is_indian else 8.0
+        return score >= threshold
+
+    @classmethod
+    def _rank_alerts(cls, market_rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        """Filter to high-conviction alerts, deduplicate by symbol, and sort by priority."""
+        best_by_key: dict[str, tuple[tuple[int, float], dict[str, Any]]] = {}
+        for row in market_rows:
+            if not cls._is_high_conviction(row):
+                continue
+            key = str(row.get("symbol") or row.get("market") or id(row))
+            priority = (1 if row.get("is_exit") else 0, cls._normalize_score(row))
+            existing = best_by_key.get(key)
+            if existing is None or priority > existing[0]:
+                best_by_key[key] = (priority, row)
+        ranked = sorted(best_by_key.values(), key=lambda item: item[0], reverse=True)
+        return [row for _, row in ranked]
 
     def format_signal_message(self, market_row: dict[str, Any]) -> str:
         """Format a market signal row into a clean alert message."""
         market = market_row.get("market", market_row.get("symbol", "N/A"))
         strategy_name = market_row.get("strategy_name", market_row.get("trend", "N/A"))
-        score = market_row.get("fit_score", market_row.get("score", 0.0))
-        if isinstance(score, (int, float)) and score > 10.0:
-            score = round(score / 10.0, 1)
+        score = self._normalize_score(market_row)
         strategy_structure = market_row.get("strategy", "").replace("<br>", "\n  ")
         signal = market_row.get("signal", "Signal Update")
         ist_now = datetime.now(UTC) + timedelta(hours=5, minutes=30)
@@ -49,19 +104,18 @@ class NotificationDispatcher:
         )
 
     def send_telegram(self, message: str) -> bool:
-        """Send notification via Telegram Bot API."""
+        """Send notification via Telegram Bot API, enforcing max_telegram_messages."""
         if not self.telegram_token:
             return False
-        if not self.telegram_token:
+        if self._telegram_sent_count >= self.max_telegram_messages:
             return False
         # Use subscriber list if available, otherwise fallback to single chat ID
-        successes = []
-        # If a list of subscribers is loaded, send to each; otherwise use the single chat_id
         targets = self.telegram_subscribers if self.telegram_subscribers else []
         if not targets and self.telegram_chat_id:
             targets = [self.telegram_chat_id]
         if not targets:
             return False
+        successes = []
         for chat_id in targets:
             url = f"https://api.telegram.org/bot{self.telegram_token}/sendMessage"
             payload = {
@@ -71,8 +125,10 @@ class NotificationDispatcher:
             }
             success = self._http_post(url, payload)
             successes.append(success)
-        # Return True only if at least one message was sent successfully
-        return any(successes)
+        if any(successes):
+            self._telegram_sent_count += 1
+            return True
+        return False
 
     def send_slack(self, message: str) -> bool:
         """Send notification via Slack Webhook."""
@@ -100,15 +156,70 @@ class NotificationDispatcher:
 
     def dispatch_high_conviction_alert(self, market_row: dict[str, Any]) -> dict[str, bool]:
         """Dispatch real-time alert for high conviction setups (>=8.0/10, or >=7.0/10 for Indian markets)."""
-        score = market_row.get("fit_score", market_row.get("score", 0.0))
-        if isinstance(score, (int, float)) and score > 10.0:
-            score = score / 10.0
-        symbol = str(market_row.get("symbol", ""))
-        is_indian = symbol.endswith(".NS") or symbol.startswith("^NSE") or symbol == "^BSESN"
-        threshold = 7.0 if is_indian else 8.0
-        if score >= threshold:
+        if self._is_high_conviction(market_row):
             return self.dispatch_all(market_row)
         return {"telegram": False, "slack": False, "discord": False}
+
+    def dispatch_batch_alerts(
+        self,
+        market_rows: list[dict[str, Any]],
+        max_messages: Optional[int] = None,
+    ) -> list[dict[str, Any]]:
+        """Rank high-conviction alerts and dispatch at most max_messages (default 3)."""
+        limit = self.max_telegram_messages if max_messages is None else max(0, int(max_messages))
+        ranked = self._rank_alerts(market_rows)[:limit]
+        dispatched: list[dict[str, Any]] = []
+        for row in ranked:
+            results = self.dispatch_all(row)
+            dispatched.append({"symbol": row.get("symbol"), "results": results})
+        return dispatched
+
+    def queue_high_conviction_alert(
+        self,
+        market_row: dict[str, Any],
+        queue_path: Optional[Path] = None,
+        is_exit: bool = False,
+    ) -> bool:
+        """Queue a high-conviction alert for batch ranking and capped delivery."""
+        if not self._is_high_conviction(market_row):
+            return False
+        path = queue_path or Path(os.environ.get("PIE_ALERT_QUEUE_PATH", str(DEFAULT_ALERT_QUEUE_PATH)))
+        path.parent.mkdir(parents=True, exist_ok=True)
+        existing: list[dict[str, Any]] = []
+        if path.exists():
+            try:
+                loaded = json.loads(path.read_text(encoding="utf-8"))
+                if isinstance(loaded, list):
+                    existing = loaded
+            except (json.JSONDecodeError, OSError):
+                existing = []
+        entry = dict(market_row)
+        if isinstance(entry.get("expiration"), datetime):
+            entry["expiration"] = entry["expiration"].isoformat()
+        entry["is_exit"] = bool(is_exit or entry.get("is_exit", False))
+        existing.append(entry)
+        path.write_text(json.dumps(existing, indent=2), encoding="utf-8")
+        return True
+
+    def flush_queued_alerts(
+        self,
+        queue_path: Optional[Path] = None,
+        max_messages: Optional[int] = None,
+    ) -> list[dict[str, Any]]:
+        """Load queued alerts, clear the queue, and dispatch top alerts up to max_messages."""
+        path = queue_path or Path(os.environ.get("PIE_ALERT_QUEUE_PATH", str(DEFAULT_ALERT_QUEUE_PATH)))
+        if not path.exists():
+            return []
+        try:
+            loaded = json.loads(path.read_text(encoding="utf-8"))
+            rows = loaded if isinstance(loaded, list) else []
+        except (json.JSONDecodeError, OSError):
+            rows = []
+        try:
+            path.unlink()
+        except OSError:
+            pass
+        return self.dispatch_batch_alerts(rows, max_messages=max_messages)
 
     def _http_post(self, url: str, data: dict) -> bool:
         """Helper for making synchronous HTTP POST requests."""

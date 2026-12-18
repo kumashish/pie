@@ -27,6 +27,8 @@ jobs:
     env:
       TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
       TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+      PIE_DEFER_ALERTS: "1"
+      PIE_MAX_TELEGRAM_MESSAGES: "3"
 
     steps:
       - name: Check out repository
@@ -209,6 +211,10 @@ jobs:
               for sym in follow_symbols:
                   subprocess.run(["uv", "run", "pie", "analyze-market", sym], check=False)
           PY
+
+      - name: Dispatch top alerts
+        if: always()
+        run: uv run pie dispatch-alerts --max-messages 3
 
       - name: Update README snapshot
         run: uv run pie readme update-readme-snapshot
