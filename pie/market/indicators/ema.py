@@ -13,6 +13,7 @@ class EMA(BaseIndicator):
     """Calculate an exponential moving average of closing prices."""
 
     period: int
+    use_sma_seed: bool = False
 
     @property
     def name(self) -> str:
@@ -20,7 +21,7 @@ class EMA(BaseIndicator):
         return f"EMA{self.period}"
 
     def calculate(self, data: pl.DataFrame) -> IndicatorResult:
-        """Calculate the latest EMA value."""
+        """Calculate the latest EMA value (optionally seeded with canonical N-bar SMA)."""
         started_at = perf_counter()
         validation_error = self._validation_error(
             data,
@@ -37,16 +38,26 @@ class EMA(BaseIndicator):
                 metadata={"period": self.period},
             )
         try:
-            value = data.select(
-                pl.col("close").ewm_mean(alpha=2 / (self.period + 1), adjust=False).last()
-            ).item()
+            if self.use_sma_seed:
+                closes = [float(v) for v in data.get_column("close").to_list()]
+                k = 2.0 / (self.period + 1.0)
+                ema = sum(closes[: self.period]) / self.period
+                for px in closes[self.period :]:
+                    ema = px * k + ema * (1.0 - k)
+                value: float = ema
+            else:
+                value = float(
+                    data.select(
+                        pl.col("close").ewm_mean(alpha=2 / (self.period + 1), adjust=False).last()
+                    ).item()
+                )
             return self._result(
                 value=float(value),
                 valid=True,
                 reason=None,
                 rows=data.height,
                 started_at=started_at,
-                metadata={"period": self.period},
+                metadata={"period": self.period, "use_sma_seed": self.use_sma_seed},
             )
         except (TypeError, ValueError, pl.exceptions.PolarsError):
             return self._result(

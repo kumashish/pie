@@ -9,6 +9,13 @@ All notable refinements to the Portfolio Intelligence Engine are recorded chrono
 - Updated `ARCHITECTURE.md` to reflect the actual 12-indicator / 11-rule Polars architecture and target Research / Production / Hard Risk Gate / Execution separation.
 - Created `IMPLEMENTATION_PLAN.md`, `RESEARCH_LOG.md`, `RISK_POLICY.md`, `BACKTEST_RESULTS.md`, `CHANGELOG.md`, and `TODO.md`.
 
+### Added & Fixed — Final Offline Engineering Sweep
+- **Shared Core Orchestrator (`pie/market/analysis.py`):** extracted `analyze_symbol_core()` and `compute_iv_rank()` (supports true 252-day VIX history with HV20/VIX fallback); wired into both `pie/cli/app.py` and `pie/web/server.py`.
+- **Session-Aligned MTF & Pure `readme_update.py`:** `multi_timeframe_sma.py` now aligns intraday resampled bars to exchange session open (`15m` NSE / `30m` US) and preserves null volume when all rows in a bucket are null. `generate_readme_snapshot()` is now pure by default (`write_reports=False`; `update_readme_snapshot()` passes `write_reports=True`), preventing tests from polluting `reports/market/all_trades.md`.
+- **Wilder/EMA Canonical SMA Seeding:** added optional `use_sma_seed: bool = False` to `EMA`, `RSI`, `ATR`, and `ADX`.
+- **Strict Typing & Lint Verification:** fixed all 24 legacy strict `mypy` errors in `trade_estimate.py` and `zip(..., strict=True)` in `rsi.py`; achieved **0 strict `mypy` errors across 17 core modules** and **0 `ruff F/E9/B` errors across 14 core modules**.
+- **Tests:** added 3 new tests in `tests/test_financial_integrity.py` (**`125 passed, 0 failed`**).
+
 ### Added & Fixed — Full Local Backlog Sweep (Tasks A–G)
 - **`N(d2)` High-Vol Call Spread Targeting (`greeks.py`, `trade_estimate.py`):** added `calculate_itm_probability()` and targeted `N(d2)` on call credit spreads when `vol >= 30%`, resolving the `N(d1) - N(d2)` skewness gap on `GOOGL` and `NVDA`.
 - **CBOE VIX & IVR/IVP (`pie/market/vix.py`):** added two-consecutive-zero-bid truncation outward from `K_0`, `bid >= 0`/`ask >= bid`/`K > 0` validation, fail-closed forward price, `interpolate_cboe_vix_30d()`, and `calculate_vix_rank_and_percentile()`.

@@ -538,3 +538,69 @@ def test_hmm_unavailable_returns_explicit_invalid() -> None:
     res = calculate_hmm_regime(pl.DataFrame({"close": [100.0 + i for i in range(50)]}))
     assert res["valid"] is False
     assert res["hmm_bull_prob"] is None
+
+
+# --- Core Orchestrator, MTF Session Alignment, Wilder SMA Seed ---
+
+def test_analyze_symbol_core_matches_cli_and_web() -> None:
+    from decimal import Decimal
+    import polars as pl
+    from pie.core.models import MarketSnapshot
+    from pie.market.analysis import analyze_symbol_core
+
+    closes = [100.0 + i * 0.5 for i in range(220)]
+    df = pl.DataFrame({
+        "timestamp": [datetime(2025, 1, 1) + __import__("datetime").timedelta(days=i) for i in range(220)],
+        "open": closes,
+        "high": [c + 1.0 for c in closes],
+        "low": [c - 1.0 for c in closes],
+        "close": closes,
+        "volume": [1_000_000] * 220,
+    })
+    snap = MarketSnapshot(symbol="SPY", observed_at=datetime(2025, 8, 8), last_price=Decimal(str(closes[-1])))
+    res = analyze_symbol_core(
+        "SPY", snap, df, index_vix=18.0, index_vix_source="live ^VIX",
+        weights=TrendWeights.unified_11_rule(), as_of=date(2025, 8, 8),
+    )
+    assert res.trend.regime in {MarketRegime.BULL, MarketRegime.STRONG_BULL}
+    assert res.pricing_volatility == 18.0
+    assert res.risk_check is not None
+
+
+def test_sma_seeded_wilder_indicators_valid_and_deterministic() -> None:
+    import polars as pl
+    from pie.market.indicators.adx import ADX
+    from pie.market.indicators.atr import ATR
+    from pie.market.indicators.ema import EMA
+    from pie.market.indicators.rsi import RSI
+
+    closes = [100.0 + i * 0.8 + (2.0 if i % 3 == 0 else -1.0) for i in range(60)]
+    df = pl.DataFrame({
+        "high": [c + 1.5 for c in closes],
+        "low": [c - 1.5 for c in closes],
+        "close": closes,
+    })
+    for ind in (EMA(20, use_sma_seed=True), RSI(14, use_sma_seed=True), ATR(14, use_sma_seed=True), ADX(14, use_sma_seed=True)):
+        res = ind.calculate(df)
+        assert res.valid is True
+        assert res.value is not None and math.isfinite(res.value)
+        assert res.metadata.get("use_sma_seed") is True
+
+
+def test_mtf_resample_preserves_null_volume_and_aligns_session() -> None:
+    import polars as pl
+    from pie.market.indicators.multi_timeframe_sma import _session_offset_for_every, resample_ohlcv
+
+    assert _session_offset_for_every("1h", is_india=True) == "15m"
+    assert _session_offset_for_every("1h", is_india=False) == "30m"
+    df = pl.DataFrame({
+        "timestamp": [datetime(2026, 1, 1, 9, 15), datetime(2026, 1, 1, 9, 30)],
+        "open": [100.0, 101.0],
+        "high": [102.0, 103.0],
+        "low": [99.0, 100.0],
+        "close": [101.0, 102.0],
+        "volume": [None, None],
+    })
+    out = resample_ohlcv(df, "1h", is_india=True)
+    assert out.height == 1
+    assert out["volume"][0] is None

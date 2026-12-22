@@ -176,27 +176,27 @@ def analyze_market(
         if application_config is not None
         else TrendWeights().as_mapping()
     ).analyze(snapshot, results, data)
+    from pie.market.analysis import analyze_symbol_core
     vix, vix_source = _fetch_vix(symbol)
-    iv_rank = _calculate_iv_rank(data, vix)
-    recommendation = select_strategy(trend, iv_rank=iv_rank, vix=vix)
-    _atr_key = next((k for k in results if "ATR" in k.upper()), None)
+    app_weights = (
+        application_config.trend.weights if application_config is not None else TrendWeights()
+    )
+    core = analyze_symbol_core(
+        symbol,
+        snapshot,
+        data,
+        index_vix=vix,
+        index_vix_source=vix_source,
+        indicator_engine=engine,
+        weights=app_weights,
+    )
+    trend = core.trend
+    iv_rank = core.iv_rank
+    recommendation = core.recommendation
+    estimated_trade = core.estimated_trade
     _ema20_key = next((k for k in results if k.upper() in ("EMA20", "EMA(20)")), None)
-    _ema50_key = next((k for k in results if k.upper() in ("EMA50", "EMA(50)")), None)
-    _atr14_raw = results[_atr_key].value if _atr_key else None
     _ema20_raw = results[_ema20_key].value if _ema20_key else None
-    _ema50_raw = results[_ema50_key].value if _ema50_key else None
-    _atr14_val = float(_atr14_raw) if _atr14_raw is not None else None
     _ema20_val = float(_ema20_raw) if _ema20_raw is not None else None
-    _ema50_val = float(_ema50_raw) if _ema50_raw is not None else None
-    from pie.market.vix import resolve_effective_volatility
-    pricing_vol, pricing_vol_source = resolve_effective_volatility(
-        symbol, data, vix, vix_source
-    )
-    estimated_trade = estimate_trade(
-        symbol, float(snapshot.last_price), pricing_vol, recommendation, pricing_vol_source,
-        atr14=_atr14_val, ema20=_ema20_val, ema50=_ema50_val,
-        trend_score=trend.trend_score.value,
-    )
     mtf_sma200 = None
     if mtf:
         mtf_sma200 = MultiTimeframeSMA200Analyzer(

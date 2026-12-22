@@ -113,8 +113,18 @@ def format_lookback_and_horizon(spec: TimeframeSpec, *, is_india: bool) -> tuple
     return lookback, horizon
 
 
-def resample_ohlcv(data: pl.DataFrame, every: str) -> pl.DataFrame:
-    """Resample canonical OHLCV bars to a coarser timeframe without zero-filling gaps."""
+def _session_offset_for_every(every: str, *, is_india: bool) -> str | None:
+    """Return exchange session-open offset for intraday dynamic resampling."""
+    if every in {"1d", "1w", "1mo"}:
+        return None
+    # NSE opens 09:15 IST (offset 15m from hour boundary); US opens 09:30 ET (offset 30m)
+    if every in {"10m", "30m", "1h", "2h", "4h"}:
+        return "15m" if is_india else "30m"
+    return None
+
+
+def resample_ohlcv(data: pl.DataFrame, every: str, *, is_india: bool = False) -> pl.DataFrame:
+    """Resample canonical OHLCV bars aligned to exchange session open without zero-filling."""
     if data.is_empty() or "timestamp" not in data.columns:
         return pl.DataFrame()
 
@@ -142,11 +152,22 @@ def resample_ohlcv(data: pl.DataFrame, every: str) -> pl.DataFrame:
         pl.col("close").last().alias("close"),
     ]
     if "volume" in frame.columns:
-        aggs.append(pl.col("volume").sum().alias("volume"))
+        # Preserve null volume when all bars in the bucket are null (no zero-fill)
+        aggs.append(
+            pl.when(pl.col("volume").count() > 0)
+            .then(pl.col("volume").sum())
+            .otherwise(None)
+            .alias("volume")
+        )
 
+    offset = _session_offset_for_every(every, is_india=is_india)
+    grouped = (
+        frame.group_by_dynamic("timestamp", every=every, offset=offset)
+        if offset is not None
+        else frame.group_by_dynamic("timestamp", every=every)
+    )
     return (
-        frame.group_by_dynamic("timestamp", every=every)
-        .agg(aggs)
+        grouped.agg(aggs)
         .drop_nulls(subset=["open", "high", "low", "close"])
         .sort("timestamp")
     )
@@ -377,11 +398,11 @@ class MultiTimeframeSMA200Analyzer:
         # Fallback: derive weekly/monthly from daily_history if remote fetch unavailable
         if "1d" in base_frames:
             if "1wk" not in base_frames:
-                wk = resample_ohlcv(base_frames["1d"], "1w")
+                wk = resample_ohlcv(base_frames["1d"], "1w", is_india=is_india)
                 if not wk.is_empty():
                     base_frames["1wk"] = wk
             if "1mo" not in base_frames:
-                mo = resample_ohlcv(base_frames["1d"], "1mo")
+                mo = resample_ohlcv(base_frames["1d"], "1mo", is_india=is_india)
                 if not mo.is_empty():
                     base_frames["1mo"] = mo
 
@@ -401,7 +422,9 @@ class MultiTimeframeSMA200Analyzer:
             if spec.resample_every:
                 cache_key = (spec.base_interval, spec.resample_every)
                 if cache_key not in resampled_cache:
-                    resampled_cache[cache_key] = resample_ohlcv(base_df, spec.resample_every)
+                    resampled_cache[cache_key] = resample_ohlcv(
+                        base_df, spec.resample_every, is_india=is_india
+                    )
                 target_df = resampled_cache[cache_key]
                 source = "resampled"
             else:

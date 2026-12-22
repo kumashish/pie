@@ -380,6 +380,8 @@ def estimate_trade(
     if atr14 is None or atr14 <= 0:
         credit_wing_width = min(credit_wing_width, max(increment, 2.0 * increment))
 
+    legs: tuple[TradeLeg, ...]
+    exit_strategy: tuple[str, ...]
     if recommendation.strategy == StrategyType.CALL_DEBIT_SPREAD:
         legs = (
             TradeLeg(action="buy", right=OptionRight.CALL, strike=atm_strike),
@@ -927,9 +929,9 @@ def _select_expiration(
     allow_nifty_weekly: bool = False,
 ) -> date:
     cfg = STRATEGY_DTE_CONFIGS.get(strategy, {"target": 37, "min": 30, "max": 60})
-    target_dte = cfg["target"]
-    min_dte = cfg["min"]
-    max_dte = cfg["max"]
+    target_dte = int(str(cfg["target"]))
+    min_dte = int(str(cfg["min"]))
+    max_dte = int(str(cfg["max"]))
 
     sym_upper = symbol.upper()
     is_nifty = sym_upper in {"^NSEI", "NIFTY", "NIFTY 50", "NIFTY50"}

@@ -148,91 +148,50 @@ def analyze_symbol(symbol: str, *, include_mtf_sma: bool = True) -> dict[str, An
     except Exception:
         pass
 
-    # 3. Calculate technical indicators
-    indicator_engine = IndicatorEngine.default()
-    indicators = indicator_engine.calculate(history)
-
-    # Calculate HMM Regime Transition Probabilities
+    # 3. Run unified core analysis pipeline (shared with CLI & batch runners)
+    from pie.config.models import TrendWeights
+    from pie.market.analysis import analyze_symbol_core
     from pie.market.indicators.hmm import calculate_hmm_regime
+
     hmm_probs = calculate_hmm_regime(history)
-    
-    # 4. Evaluate trend & regime
-    weights = {
-        "ema200": 20.0,
-        "ema_cross": 15.0,
-        "ema_stack": 15.0,
-        "rsi": 10.0,
-        "adx": 10.0,
-        "volume": 7.5,
-        "relative_strength": 7.5,
-        "atr": 5.0,
-        "structure": 5.0,
-        "bb_exhaustion": 5.0,
-    }
-    trend_engine = TrendEngine.from_weights(weights)
-
-    snapshot = SnapshotBuilder().build(sym_upper, history)[-1]
-    trend_analysis = trend_engine.analyze(snapshot, indicators, history)
-    
-    # Inject HMM transition probabilities into trend analysis indicator_values
-    trend_analysis.indicator_values["HMM_BULL_PROB"] = hmm_probs["hmm_bull_prob"]
-    trend_analysis.indicator_values["HMM_BEAR_PROB"] = hmm_probs["hmm_bear_prob"]
-    trend_analysis.indicator_values["HMM_NEUTRAL_PROB"] = hmm_probs["hmm_neutral_prob"]
-
-    # Fetch news headlines once for both Earnings Event Risk Guardrail & response payload
     news_articles: tuple[Any, ...] = ()
+    headlines_combined = ""
     try:
         news_articles = StockNewsProvider.fetch_news(sym_upper)
         headlines_combined = " ".join([a.title for a in news_articles])
-        trend_analysis.indicator_values["news_headlines"] = headlines_combined
     except Exception:
-        trend_analysis.indicator_values["news_headlines"] = ""
+        headlines_combined = ""
 
-    # 5. Select strategy & estimate option trade structure (pass VIX to confluence matrix)
-    iv_rank_val = min(100.0, max(0.0, ((annualized_vix - 12.0) / 18.0) * 100.0))
-    recommendation = select_strategy(
-        trend_analysis,
-        iv_rank=iv_rank_val,
-        vix=annualized_vix,
+    snapshot = SnapshotBuilder().build(sym_upper, history)[-1]
+    core = analyze_symbol_core(
+        sym_upper,
+        snapshot,
+        history,
+        index_vix=annualized_vix,
+        index_vix_source=vix_source,
+        weights=TrendWeights.unified_11_rule(),
+        news_headlines=headlines_combined,
+        extra_indicators={
+            "HMM_BULL_PROB": hmm_probs["hmm_bull_prob"],
+            "HMM_BEAR_PROB": hmm_probs["hmm_bear_prob"],
+            "HMM_NEUTRAL_PROB": hmm_probs["hmm_neutral_prob"],
+        },
     )
-    # Extract ATR14 / EMA20 / EMA50 / RSI14 / BB%B for trade estimation
+    indicators = core.indicators
+    trend_analysis = core.trend
+    iv_rank_val = core.iv_rank
+    recommendation = core.recommendation
+    pricing_vol = core.pricing_volatility
+    pricing_vol_source = core.pricing_volatility_source
+    trade_est = core.estimated_trade
+    risk_check = core.risk_check
+
     _atr_key = next((k for k in indicators if "ATR" in k.upper()), None)
     _ema20_key = next((k for k in indicators if k.upper() in ("EMA20", "EMA(20)")), None)
     _ema50_key = next((k for k in indicators if k.upper() in ("EMA50", "EMA(50)")), None)
-    _rsi_key = next((k for k in indicators if k.upper() == "RSI(14)"), None)
-    _bb_key = next((k for k in indicators if "BB(" in k.upper()), None)
     _atr14_val = float(indicators[_atr_key].value) if _atr_key and indicators[_atr_key].value is not None else None
     _ema20_val = float(indicators[_ema20_key].value) if _ema20_key and indicators[_ema20_key].value is not None else None
     _ema50_val = float(indicators[_ema50_key].value) if _ema50_key and indicators[_ema50_key].value is not None else None
-    _rsi14_val = float(indicators[_rsi_key].value) if _rsi_key and indicators[_rsi_key].value is not None else None
-    _pct_b_val = float(indicators[_bb_key].value) if _bb_key and indicators[_bb_key].value is not None else None
-
-    # Resolve single-stock realized HV30 floor for option pricing (macro VIX stays for panic filter)
-    from pie.market.vix import resolve_effective_volatility
-    pricing_vol, pricing_vol_source = resolve_effective_volatility(
-        sym_upper, history, annualized_vix, vix_source
-    )
-
-    trade_est = estimate_trade(
-        symbol=sym_upper,
-        spot_price=float(snapshot.last_price),
-        annualized_vix=pricing_vol,
-        recommendation=recommendation,
-        vix_source=pricing_vol_source,
-        atr14=_atr14_val,
-        ema20=_ema20_val,
-        ema50=_ema50_val,
-        trend_score=trend_analysis.trend_score.value,
-        rsi=_rsi14_val,
-        pct_b=_pct_b_val,
-    )
-
-    from pie.risk.policy import evaluate_trade_risk
-    risk_check = evaluate_trade_risk(
-        sym_upper,
-        trade_est,
-        vix=annualized_vix,
-    )
 
     # 6. Evaluate Playbook v1.4 NIFTY Mean-Reversion Signal & IV Regime
     from pie.market.nifty_income import evaluate_nifty_mean_reversion, classify_iv_regime

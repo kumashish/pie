@@ -13,6 +13,7 @@ class ATR(BaseIndicator):
     """Calculate Wilder's average true range."""
 
     period: int = 14
+    use_sma_seed: bool = False
 
     @property
     def name(self) -> str:
@@ -20,7 +21,7 @@ class ATR(BaseIndicator):
         return f"ATR({self.period})"
 
     def calculate(self, data: pl.DataFrame) -> IndicatorResult:
-        """Calculate the latest ATR value."""
+        """Calculate the latest ATR value (optionally SMA-seeded Wilder smoothing)."""
         started_at = perf_counter()
         validation_error = self._validation_error(
             data,
@@ -37,22 +38,41 @@ class ATR(BaseIndicator):
                 metadata={"period": self.period},
             )
         try:
-            previous_close = pl.col("close").shift(1).fill_null(pl.col("close"))
-            true_range = pl.max_horizontal(
-                pl.col("high") - pl.col("low"),
-                (pl.col("high") - previous_close).abs(),
-                (pl.col("low") - previous_close).abs(),
-            )
-            value = data.select(
-                true_range.ewm_mean(alpha=1 / self.period, adjust=False).last()
-            ).item()
+            if self.use_sma_seed:
+                highs = [float(v) for v in data.get_column("high").to_list()]
+                lows = [float(v) for v in data.get_column("low").to_list()]
+                closes = [float(v) for v in data.get_column("close").to_list()]
+                trs = [
+                    max(
+                        highs[i] - lows[i],
+                        abs(highs[i] - closes[i - 1]),
+                        abs(lows[i] - closes[i - 1]),
+                    )
+                    for i in range(1, len(closes))
+                ]
+                atr = sum(trs[: self.period]) / self.period
+                for tr in trs[self.period :]:
+                    atr = (atr * (self.period - 1) + tr) / self.period
+                value: float = atr
+            else:
+                previous_close = pl.col("close").shift(1).fill_null(pl.col("close"))
+                true_range = pl.max_horizontal(
+                    pl.col("high") - pl.col("low"),
+                    (pl.col("high") - previous_close).abs(),
+                    (pl.col("low") - previous_close).abs(),
+                )
+                value = float(
+                    data.select(
+                        true_range.ewm_mean(alpha=1 / self.period, adjust=False).last()
+                    ).item()
+                )
             return self._result(
                 value=float(value),
                 valid=True,
                 reason=None,
                 rows=data.height,
                 started_at=started_at,
-                metadata={"period": self.period},
+                metadata={"period": self.period, "use_sma_seed": self.use_sma_seed},
             )
         except (TypeError, ValueError, pl.exceptions.PolarsError):
             return self._result(
