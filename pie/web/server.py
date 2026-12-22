@@ -395,6 +395,8 @@ def analyze_symbol(symbol: str, *, include_mtf_sma: bool = True) -> dict[str, An
             "skew_source": trade_est.skew_source,
             "pricing_source": trade_est.pricing_source,
             "chain_is_live": trade_est.chain_is_live,
+            "spot_divergence_pct": trade_est.spot_divergence_pct,
+            "chain_skipped_reason": trade_est.chain_skipped_reason,
             "lot_size": trade_est.lot_size,
             "max_leg_spread_pct": trade_est.max_leg_spread_pct,
             "min_leg_open_interest": trade_est.min_leg_open_interest,

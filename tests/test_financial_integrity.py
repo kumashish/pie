@@ -708,3 +708,68 @@ def test_vix_history_loader_and_20d_change() -> None:
     assert us_ivp is not None and 0.0 <= us_ivp <= 100.0
     chg = compute_vix_change_20d([20.0] * 20 + [25.0])
     assert chg == 25.0
+
+
+def test_earnings_spanning_expiration_and_spot_divergence_guard() -> None:
+    from pie.providers.earnings import EarningsEvent, EarningsStatus
+    from pie.providers.option_chain import OptionChainSnapshot, OptionQuote
+
+    as_of = date(2026, 12, 23)
+    rec = StrategyRecommendation(strategy=StrategyType.CREDIT_SPREAD, actionable=True, rationale="Bullish credit spread")
+    # Earnings is 36 days away (outside 14d pre-blackout) but BEFORE 37+ DTE expiration
+    exp = date(2027, 1, 29)
+    divergent_chain = OptionChainSnapshot(
+        symbol="AAPL",
+        underlying_price=341.51,
+        expiration=exp,
+        lot_size=100,
+        source="unit_test",
+        captured_at=datetime(2026, 12, 23, 12, 0),
+        quotes=(
+            OptionQuote(strike=320.0, right="put", bid=4.0, ask=4.2, iv=25.0, oi=500, expiration=exp),
+        ),
+        is_live=True,
+    )
+    est = estimate_trade("AAPL", 329.60, 25.0, rec, "test", as_of=as_of, option_chain=divergent_chain)
+    assert est is not None
+    assert est.pricing_source == "bs_theoretical"
+    assert est.chain_is_live is False
+    assert est.spot_divergence_pct is not None and est.spot_divergence_pct > 2.0
+    assert est.chain_skipped_reason is not None
+
+    spanning_earn = EarningsEvent(
+        symbol="AAPL", earnings_date=date(2027, 1, 28), status=EarningsStatus.ESTIMATED, source="test"
+    )
+    rc = evaluate_trade_risk("AAPL", est, vix=18.0, as_of=as_of, earnings_event=spanning_earn)
+    assert rc.approved is False
+    assert any("before trade expiration" in b.lower() for b in rc.breaches)
+    assert any("diverges" in w.lower() for w in rc.warnings)
+
+
+def test_local_option_chain_snapshot_provider(tmp_path: object) -> None:
+    import json
+    from pathlib import Path
+    from pie.providers.option_chain import LocalOptionChainSnapshotProvider
+
+    assert isinstance(tmp_path, Path)
+    snap_file = tmp_path / "NSEI.json"
+    snap_file.write_text(
+        json.dumps({
+            "underlying_price": 24500.0,
+            "expiration": "2027-01-26",
+            "lot_size": 75,
+            "source": "broker_export",
+            "is_live": False,
+            "quotes": [
+                {"strike": 24500.0, "right": "put", "bid": 150.0, "ask": 152.0, "iv": 13.5, "oi": 12000},
+                {"strike": 24500.0, "right": "call", "bid": None, "ask": 160.0, "iv": None, "oi": None},
+            ],
+        }),
+        encoding="utf-8",
+    )
+    chain = LocalOptionChainSnapshotProvider(storage_dir=tmp_path).fetch_option_chain("^NSEI", as_of=date(2026, 12, 23))
+    assert chain is not None
+    assert chain.lot_size == 75
+    assert chain.is_live is False
+    call_q = chain.find_quote("call", 24500.0)
+    assert call_q is not None and call_q.bid is None and call_q.mid is None and call_q.iv is None and call_q.oi is None

@@ -76,6 +76,7 @@ class RiskPolicy(DomainModel):
     earnings_blackout_pre_days: int = Field(default=14, ge=0)
     earnings_blackout_post_days: int = Field(default=2, ge=0)
     fail_closed_on_missing_earnings: bool = True
+    block_short_gamma_spanning_earnings: bool = True
 
 
 class PortfolioRiskState(DomainModel):
@@ -237,7 +238,9 @@ def evaluate_trade_risk(
             f"Position sizing returned 0% allocation: no positive edge under current assumptions{be_txt}."
         )
 
-    # 4b. Option-chain liquidity & live-feed gates
+    # 4b. Option-chain liquidity, divergence & live-feed gates
+    if trade.chain_skipped_reason:
+        warnings.append(trade.chain_skipped_reason)
     is_cash_trade = trade.strategy in {StrategyType.CASH_SWING_LONG, StrategyType.CASH_SWING_SHORT}
     if cfg.require_live_option_chain and not is_cash_trade and not trade.chain_is_live:
         breaches.append(
@@ -275,6 +278,11 @@ def evaluate_trade_risk(
                 as_of=today,
                 pre_days=cfg.earnings_blackout_pre_days,
                 post_days=cfg.earnings_blackout_post_days,
+                expiration=trade.expiration,
+                block_if_spanning_expiration=(
+                    cfg.block_short_gamma_spanning_earnings
+                    and trade.strategy in SHORT_GAMMA_STRATEGIES
+                ),
             )
             if in_blackout and bo_reason:
                 breaches.append(bo_reason)

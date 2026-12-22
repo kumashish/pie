@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from datetime import UTC, date, datetime
 import json
 import math
+from pathlib import Path
 import re
 from typing import Any
 from urllib.parse import quote
@@ -457,6 +458,99 @@ class NSEOptionChainProvider(OptionChainProvider):
             return None
 
 
+class LocalOptionChainSnapshotProvider(OptionChainProvider):
+    """Read-only JSON snapshot adapter for exported broker/exchange option chains.
+
+    Expects ``<storage_dir>/<SAFE_SYMBOL>.json`` containing ``underlying_price``,
+    ``expiration`` (ISO date), optional ``lot_size`` / ``source`` / ``is_live``, and
+    ``quotes`` list with nullable ``bid``/``ask``/``ltp``/``iv``/``oi``/``volume``/``delta``.
+    Allows Zerodha Kite / Upstox / Angel One / exchange exports to feed the engine
+    without storing live broker credentials inside this repository.
+    """
+
+    def __init__(self, storage_dir: Path = Path("data/option_chains")) -> None:
+        self.storage_dir = storage_dir
+
+    @property
+    def name(self) -> str:
+        return "local_option_chain_snapshot"
+
+    def fetch_option_chain(
+        self,
+        symbol: str,
+        *,
+        target_dte: int = 37,
+        min_dte: int = 21,
+        max_dte: int = 65,
+        as_of: date | None = None,
+    ) -> OptionChainSnapshot | None:
+        del target_dte, min_dte, max_dte
+        sym = symbol.strip().upper()
+        safe = re.sub(r"[^A-Za-z0-9_-]+", "_", sym).strip("_")
+        path = self.storage_dir / f"{safe}.json"
+        if not path.exists():
+            return None
+        try:
+            raw = json.loads(path.read_text(encoding="utf-8"))
+            if not isinstance(raw, Mapping):
+                return None
+            spot = _optional_float(raw.get("underlying_price"))
+            exp_raw = raw.get("expiration")
+            if spot is None or spot <= 0.0 or not isinstance(exp_raw, str):
+                return None
+            exp_dt = date.fromisoformat(exp_raw.strip())
+            today = as_of or datetime.now(UTC).date()
+            if exp_dt <= today:
+                return None
+            quotes: list[OptionQuote] = []
+            for item in raw.get("quotes") or []:
+                if not isinstance(item, Mapping):
+                    continue
+                strike = _optional_float(item.get("strike"))
+                right_raw = str(item.get("right", "")).strip().lower()
+                if strike is None or strike <= 0.0 or right_raw not in ("call", "put"):
+                    continue
+                quotes.append(
+                    OptionQuote(
+                        strike=strike,
+                        right=right_raw,
+                        bid=_optional_float(item.get("bid")),
+                        ask=_optional_float(item.get("ask")),
+                        ltp=_optional_float(item.get("ltp")),
+                        iv=_optional_float(item.get("iv")),
+                        oi=_optional_nonneg_int(item.get("oi")),
+                        volume=_optional_nonneg_int(item.get("volume")),
+                        delta=_optional_float(item.get("delta")),
+                        expiration=exp_dt,
+                        contract_symbol=(
+                            str(item["contract_symbol"]) if item.get("contract_symbol") else None
+                        ),
+                    )
+                )
+            if not quotes:
+                return None
+            cap_raw = raw.get("captured_at")
+            captured = (
+                datetime.fromisoformat(str(cap_raw))
+                if cap_raw
+                else datetime.now(UTC)
+            )
+            lot_raw = _optional_nonneg_int(raw.get("lot_size"))
+            return OptionChainSnapshot(
+                symbol=sym,
+                underlying_price=spot,
+                expiration=exp_dt,
+                lot_size=lot_raw if (lot_raw is not None and lot_raw > 0) else None,
+                source=str(raw.get("source") or self.name),
+                captured_at=captured,
+                quotes=tuple(quotes),
+                is_live=bool(raw.get("is_live", False)),
+            )
+        except Exception as exc:
+            logger.warning("local_option_chain_load_failed", path=str(path), error=str(exc))
+            return None
+
+
 def fetch_option_chain(
     symbol: str,
     *,
@@ -464,8 +558,15 @@ def fetch_option_chain(
     min_dte: int = 21,
     max_dte: int = 65,
     as_of: date | None = None,
+    indian_provider: OptionChainProvider | None = None,
+    us_provider: OptionChainProvider | None = None,
+    snapshot_dir: Path = Path("data/option_chains"),
 ) -> OptionChainSnapshot | None:
-    """Route option-chain lookup strictly to NSE (INR) or Yahoo v7 (USD)."""
+    """Route option-chain lookup strictly to NSE (INR) or Yahoo v7 (USD).
+
+    Falls back to a read-only ``LocalOptionChainSnapshotProvider`` snapshot file
+    when the live endpoint is unavailable (never fabricates quotes).
+    """
     sym = symbol.strip().upper()
     is_indian = (
         sym.endswith(".NS")
@@ -475,9 +576,20 @@ def fetch_option_chain(
         or "NIFTY" in sym
     )
     provider: OptionChainProvider = (
-        NSEOptionChainProvider() if is_indian else YahooOptionChainProvider()
+        (indian_provider or NSEOptionChainProvider())
+        if is_indian
+        else (us_provider or YahooOptionChainProvider())
     )
-    return provider.fetch_option_chain(
+    chain = provider.fetch_option_chain(
+        sym,
+        target_dte=target_dte,
+        min_dte=min_dte,
+        max_dte=max_dte,
+        as_of=as_of,
+    )
+    if chain is not None:
+        return chain
+    return LocalOptionChainSnapshotProvider(storage_dir=snapshot_dir).fetch_option_chain(
         sym,
         target_dte=target_dte,
         min_dte=min_dte,

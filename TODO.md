@@ -24,7 +24,9 @@ Tracked items for future sessions so work can resume without losing context.
 - [x] Integrate structured earnings calendar provider (`pie/providers/earnings.py`: static verified JSON + Yahoo `quoteSummary` `calendarEvents` for U.S. & India equities; indices/ETFs marked `not_applicable`) with hard 14-day pre / 2-day post blackout gate in `pie/risk/policy.py` (fail closed when unavailable).
 - [x] Download 5y historical VIX CSVs (`data/market/VIX.csv`: 1,258 rows; `data/market/INDIAVIX.csv`: 1,228 rows) and wire `load_vix_history()` / `compute_vix_change_20d()` + explicit `vix_change_is_ratio=False` into `pie/market/analysis.py` for true 252-day IVR/IVP and 20-day VIX spike detection.
 
-## Remaining / Optional External Follow-Ups
-- [ ] NSE live option-chain endpoint currently returns HTTP 403/404 from this environment without browser/broker session; connect an authorized broker/exchange feed (e.g. Zerodha Kite / Upstox / Angel One / NSE v3) into `OptionChainProvider` when credentials are approved.
-- [ ] Optionally enforce earnings blackout against the trade's **expiration date** (not only entry date) for short-gamma trades spanning an upcoming earnings report (e.g., `AAPL` 2027-01-29 expiry vs 2027-01-28 earnings).
-- [ ] Optionally align cached OHLCV spot with `option_chain.underlying_price` on stale offline runs (or skip option-chain pricing if spot divergence exceeds a tolerance threshold).
+- [x] Add read-only `LocalOptionChainSnapshotProvider` (`data/option_chains/<SAFE_SYMBOL>.json`) and injectable `indian_provider`/`us_provider` hooks in `fetch_option_chain()` so approved broker/exchange exports (Zerodha Kite, Upstox, Angel One) plug in without storing credentials in the repo.
+- [x] Enforce expiration-spanning earnings blackout (`block_short_gamma_spanning_earnings: bool = True` in `pie/risk/policy.py`, `expiration`/`block_if_spanning_expiration` in `is_within_earnings_blackout()`) so short-gamma trades spanning an upcoming earnings report are blocked even outside the 14d pre-entry window.
+- [x] Add stale-spot divergence guard (`max_chain_spot_divergence_pct: float = 2.0` in `estimate_trade()`) that falls back safely to `bs_theoretical` and records `spot_divergence_pct` / `chain_skipped_reason` (surfaced in Web JSON and `RiskPolicy` warnings) whenever live chain spot diverges from OHLCV spot.
+
+## Remaining (Requires User-Supplied Broker Credentials)
+- [ ] NSE live option-chain endpoint returns HTTP 403/404 without a browser/broker session; pass an authorized broker `OptionChainProvider` (or export snapshots to `data/option_chains/`) when credentials are approved.

@@ -201,6 +201,8 @@ class EstimatedTrade(DomainModel):
     max_leg_spread_pct: float | None = None
     min_leg_open_interest: int | None = None
     chain_is_live: bool = False
+    spot_divergence_pct: float | None = None
+    chain_skipped_reason: str | None = None
 
 
 CREDIT_SPREAD_TARGET_DELTA = 0.28
@@ -354,14 +356,30 @@ def estimate_trade(
     allow_nifty_weekly: bool = False,
     target_short_delta: float | None = None,
     option_chain: OptionChainSnapshot | None = None,
+    max_chain_spot_divergence_pct: float = 2.0,
 ) -> EstimatedTrade | None:
     """Estimate an option or cash trade using live option-chain quotes when provided, else BS."""
     if recommendation.strategy == StrategyType.NO_TRADE:
         return None
 
     today = as_of or date.today()
-    if option_chain is not None and option_chain.expiration > today:
-        expiration = option_chain.expiration
+    spot_divergence_pct: float | None = None
+    chain_skipped_reason: str | None = None
+    active_chain: OptionChainSnapshot | None = option_chain
+    if option_chain is not None and spot_price > 0.0 and option_chain.underlying_price > 0.0:
+        spot_divergence_pct = round(
+            abs(option_chain.underlying_price - spot_price) / spot_price * 100.0, 2
+        )
+        if spot_divergence_pct > max_chain_spot_divergence_pct:
+            active_chain = None
+            chain_skipped_reason = (
+                f"Option-chain spot ({option_chain.underlying_price:.2f}) diverges "
+                f"{spot_divergence_pct:.2f}% from OHLCV spot ({spot_price:.2f}) "
+                f"(max {max_chain_spot_divergence_pct:.2f}%); fell back to theoretical BS pricing."
+            )
+
+    if active_chain is not None and active_chain.expiration > today:
+        expiration = active_chain.expiration
     else:
         expiration = _select_expiration(
             today,
@@ -742,16 +760,16 @@ def estimate_trade(
     is_future_hybrid = recommendation.strategy in (StrategyType.COVERED_FUTURE, StrategyType.PROTECTED_FUTURE)
 
     matched_quotes: list[OptionQuote | None] = []
-    if option_chain is not None and not is_cash_equity:
+    if active_chain is not None and not is_cash_equity:
         for idx, leg in enumerate(legs):
             if is_future_hybrid and idx == 0:
                 matched_quotes.append(None)
             else:
-                matched_quotes.append(option_chain.find_quote(leg.right.value, leg.strike, tol=1e-3))
+                matched_quotes.append(active_chain.find_quote(leg.right.value, leg.strike, tol=1e-3))
 
     option_indices = [i for i in range(len(legs)) if not is_cash_equity and not (is_future_hybrid and i == 0)]
     use_chain_pricing = bool(
-        option_chain is not None
+        active_chain is not None
         and option_indices
         and len(matched_quotes) == len(legs)
         and all(
@@ -793,10 +811,10 @@ def estimate_trade(
             net_premium += sign * px
 
     pricing_source = "option_chain" if use_chain_pricing else "bs_theoretical"
-    lot_size = option_chain.lot_size if (option_chain is not None and use_chain_pricing) else None
+    lot_size = active_chain.lot_size if (active_chain is not None and use_chain_pricing) else None
     max_leg_spread_pct = max(spread_pcts) if spread_pcts else None
     min_leg_open_interest = min(ois) if ois else None
-    chain_is_live = bool(option_chain is not None and use_chain_pricing and option_chain.is_live)
+    chain_is_live = bool(active_chain is not None and use_chain_pricing and active_chain.is_live)
 
     net_premium = round(net_premium, 2)
     legs_with_greeks = tuple(
@@ -903,12 +921,12 @@ def estimate_trade(
     # Feature 3: Volatility Skew (prefer real 25-delta IV skew from option chain)
     vol_skew_25d: float | None = None
     skew_source: str | None = None
-    if option_chain is not None:
-        chain_skew = calculate_option_chain_skew(option_chain, risk_free_rate=rfr, as_of=today)
+    if active_chain is not None:
+        chain_skew = calculate_option_chain_skew(active_chain, risk_free_rate=rfr, as_of=today)
         if chain_skew.valid and chain_skew.skew_25_delta is not None:
             vol_skew_25d = chain_skew.skew_25_delta
             skew_source = chain_skew.source
-    elif rsi is not None or pct_b is not None:
+    elif option_chain is None and (rsi is not None or pct_b is not None):
         skew_res = calculate_volatility_skew(spot_price, annualized_vix, rsi=rsi, pct_b=pct_b)
         vol_skew_25d = skew_res.skew_25_delta
         skew_source = skew_res.source
@@ -920,7 +938,7 @@ def estimate_trade(
 
     disclaimer = (
         (
-            f"Priced from option-chain mid quotes ({option_chain.source if option_chain else 'option_chain'}); "
+            f"Priced from option-chain mid quotes ({active_chain.source if active_chain else 'option_chain'}); "
             "slippage, brokerage commissions, taxes, and assignment fees are not included."
         )
         if use_chain_pricing
@@ -967,6 +985,8 @@ def estimate_trade(
         max_leg_spread_pct=max_leg_spread_pct,
         min_leg_open_interest=min_leg_open_interest,
         chain_is_live=chain_is_live,
+        spot_divergence_pct=spot_divergence_pct,
+        chain_skipped_reason=chain_skipped_reason,
         take_profit_rule=(
             "25% Max Profit (Iron Fly Target)"
             if recommendation.strategy == StrategyType.IRON_BUTTERFLY

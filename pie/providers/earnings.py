@@ -58,8 +58,10 @@ def is_within_earnings_blackout(
     as_of: date,
     pre_days: int = 14,
     post_days: int = 2,
+    expiration: date | None = None,
+    block_if_spanning_expiration: bool = False,
 ) -> tuple[bool, str | None]:
-    """Evaluate 14-day pre / 2-day post corporate earnings blackout window.
+    """Evaluate 14-day pre / 2-day post (and optional expiration-spanning) earnings blackout.
 
     Returns ``(in_blackout, reason)``. Indices/ETFs are never blocked.
     """
@@ -68,8 +70,8 @@ def is_within_earnings_blackout(
     if event.status == EarningsStatus.UNAVAILABLE or event.earnings_date is None:
         return True, f"Earnings date unavailable for {event.symbol} ({event.source}) — fail-closed."
     days_until = (event.earnings_date - as_of).days
+    tag = "confirmed" if event.is_confirmed else "estimated"
     if -post_days <= days_until <= pre_days:
-        tag = "confirmed" if event.is_confirmed else "estimated"
         if days_until >= 0:
             return (
                 True,
@@ -80,6 +82,16 @@ def is_within_earnings_blackout(
             True,
             f"Post-earnings blackout active: {tag} earnings on {event.earnings_date.isoformat()} "
             f"{abs(days_until)}d ago (post-blackout window {post_days}d).",
+        )
+    if (
+        block_if_spanning_expiration
+        and expiration is not None
+        and as_of <= event.earnings_date <= expiration
+    ):
+        return (
+            True,
+            f"Earnings blackout active: {tag} earnings on {event.earnings_date.isoformat()} "
+            f"falls before trade expiration {expiration.isoformat()} (short-gamma event risk).",
         )
     return False, None
 

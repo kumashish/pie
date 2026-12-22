@@ -13,6 +13,12 @@ All notable refinements to the Portfolio Intelligence Engine are recorded chrono
 - **5y Historical VIX Wiring (`data/market/VIX.csv`, `data/market/INDIAVIX.csv`, `pie/market/vix.py`, `pie/market/analysis.py`):** downloaded `^VIX` (1,258 rows) and `^INDIAVIX` (1,228 rows); added `infer_vix_symbol()`, `load_vix_history()`, and `compute_vix_change_20d()`, wired into `analyze_symbol_core()`, CLI, and Web with explicit `vix_change_is_ratio=False` plumbed through `matrix.py` / `strategy.py`.
 - Added 3 integrity tests in `tests/test_financial_integrity.py`.
 
+### Added — Expiration-Spanning Earnings Gate, Spot-Divergence Guard & Broker Snapshot Adapter
+- **`pie/providers/earnings.py` & `pie/risk/policy.py`:** added `expiration` / `block_if_spanning_expiration` to `is_within_earnings_blackout()` and `block_short_gamma_spanning_earnings: bool = True` to `RiskPolicy`, blocking short-gamma trades whose expiration spans an upcoming corporate earnings date even when > 14d away at entry.
+- **`pie/market/trade_estimate.py` & `pie/web/server.py`:** added `max_chain_spot_divergence_pct: float = 2.0`, `spot_divergence_pct`, and `chain_skipped_reason`; falls back safely to `bs_theoretical` (and warns in `RiskPolicy`) instead of mixing stale OHLCV spot with live option mids.
+- **`pie/providers/option_chain.py`:** added read-only `LocalOptionChainSnapshotProvider` (`data/option_chains/<SAFE_SYMBOL>.json`) and injectable `indian_provider` / `us_provider` hooks in `fetch_option_chain()`.
+- Added 2 integrity tests in `tests/test_financial_integrity.py`.
+
 ### Added (Governance & Planning)
 - Created `ENGINE_AUDIT.md` consolidating 4 parallel read-only audit streams (Quantitative Research, Portfolio Risk, Software Architecture & Data Integrity, Independent Adversarial Review).
 - Updated `ARCHITECTURE.md` to reflect the actual 12-indicator / 11-rule Polars architecture and target Research / Production / Hard Risk Gate / Execution separation.
