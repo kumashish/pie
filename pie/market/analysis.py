@@ -6,6 +6,7 @@ strategy selection, trade estimation, and hard risk-policy evaluation.
 
 from dataclasses import dataclass
 from datetime import date
+from pathlib import Path
 
 import polars as pl
 
@@ -17,7 +18,15 @@ from pie.market.strategy import StrategyRecommendation, select_strategy
 from pie.market.trade_estimate import EstimatedTrade, estimate_trade
 from pie.market.trend.engine import TrendEngine
 from pie.market.trend.models import TrendAnalysis
-from pie.market.vix import calculate_vix_rank_and_percentile, resolve_effective_volatility
+from pie.market.vix import (
+    calculate_vix_rank_and_percentile,
+    compute_vix_change_20d,
+    infer_vix_symbol,
+    load_vix_history,
+    resolve_effective_volatility,
+)
+from pie.providers.earnings import EarningsEvent
+from pie.providers.option_chain import OptionChainSnapshot
 from pie.risk.policy import PortfolioRiskState, RiskCheckResult, RiskPolicy, evaluate_trade_risk
 
 
@@ -100,6 +109,9 @@ def analyze_symbol_core(
     portfolio: PortfolioRiskState | None = None,
     policy: RiskPolicy | None = None,
     as_of: date | None = None,
+    option_chain: OptionChainSnapshot | None = None,
+    earnings_event: EarningsEvent | None = None,
+    vix_history_dir: Path | None = Path("data/market"),
 ) -> CoreAnalysisResult:
     """Run the single canonical quantitative pipeline for a symbol."""
     ie = indicator_engine or IndicatorEngine.default()
@@ -112,13 +124,24 @@ def analyze_symbol_core(
     if news_headlines:
         trend.indicator_values["news_headlines"] = news_headlines  # type: ignore[assignment]
 
-    iv_rank = compute_iv_rank(history, index_vix, vix_history=vix_history)
+    resolved_vix_history = vix_history
+    if resolved_vix_history is None and vix_history_dir is not None:
+        loaded = load_vix_history(infer_vix_symbol(symbol), storage_dir=vix_history_dir)
+        resolved_vix_history = loaded if loaded else None
+    resolved_vix_change = vix_change_20d
+    resolved_is_ratio: bool | None = None
+    if resolved_vix_change is None and resolved_vix_history:
+        resolved_vix_change = compute_vix_change_20d(resolved_vix_history)
+        resolved_is_ratio = False
+
+    iv_rank = compute_iv_rank(history, index_vix, vix_history=resolved_vix_history)
     recommendation = select_strategy(
         trend,
         iv_rank=iv_rank,
         benchmark_regime=benchmark_regime,
         vix=index_vix,
-        vix_change_20d=vix_change_20d,
+        vix_change_20d=resolved_vix_change,
+        vix_change_is_ratio=resolved_is_ratio,
     )
 
     pricing_vol, pricing_src = resolve_effective_volatility(
@@ -143,6 +166,7 @@ def analyze_symbol_core(
         trend_score=trend.trend_score.value,
         rsi=rsi14,
         pct_b=pct_b,
+        option_chain=option_chain,
     )
     risk_check = evaluate_trade_risk(
         symbol,
@@ -151,6 +175,7 @@ def analyze_symbol_core(
         portfolio=portfolio,
         policy=policy,
         as_of=as_of,
+        earnings_event=earnings_event,
     )
 
     return CoreAnalysisResult(

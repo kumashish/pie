@@ -18,7 +18,7 @@ from pie.core.signal_state import SignalStateManager
 from pie.market.backtest.engine import TrendBacktester
 from pie.market.indicators.engine import IndicatorEngine
 from pie.market.indicators.multi_timeframe_sma import MultiTimeframeSMA200Analyzer
-from pie.market.strategy import StrategyRecommendation, select_strategy
+from pie.market.strategy import StrategyRecommendation
 from pie.market.trade_estimate import EstimatedTrade, TradeLeg, estimate_trade
 from pie.market.trend.engine import TrendEngine
 from pie.market_data.csv_loader import load_cached_market_data, load_ohlcv_csv, save_market_data
@@ -177,10 +177,23 @@ def analyze_market(
         else TrendWeights().as_mapping()
     ).analyze(snapshot, results, data)
     from pie.market.analysis import analyze_symbol_core
+    from pie.providers.earnings import (
+        CompositeEarningsCalendarProvider,
+        StaticEarningsCalendarProvider,
+    )
+    from pie.providers.option_chain import fetch_option_chain
+
     vix, vix_source = _fetch_vix(symbol)
     app_weights = (
         application_config.trend.weights if application_config is not None else TrendWeights()
     )
+    live_chain = None if used_cached_daily else fetch_option_chain(symbol)
+    earnings_provider = (
+        StaticEarningsCalendarProvider()
+        if used_cached_daily
+        else CompositeEarningsCalendarProvider()
+    )
+    earnings_ev = earnings_provider.fetch_next_earnings(symbol)
     core = analyze_symbol_core(
         symbol,
         snapshot,
@@ -189,9 +202,10 @@ def analyze_market(
         index_vix_source=vix_source,
         indicator_engine=engine,
         weights=app_weights,
+        option_chain=live_chain,
+        earnings_event=earnings_ev,
     )
     trend = core.trend
-    iv_rank = core.iv_rank
     recommendation = core.recommendation
     estimated_trade = core.estimated_trade
     _ema20_key = next((k for k in results if k.upper() in ("EMA20", "EMA(20)")), None)

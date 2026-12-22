@@ -4,6 +4,15 @@ All notable refinements to the Portfolio Intelligence Engine are recorded chrono
 
 ## [Unreleased] — 2026-12-22 Autonomous Refinement
 
+### Added & Fixed — Live Option Chains, 25Δ IV Skew, Earnings Blackout & 5y VIX History
+- **Yahoo Authenticated Session (`pie/providers/yahoo.py`):** added `YahooSessionClient` (cookie + crumb handshake) shared across live options and earnings providers.
+- **Option-Chain Providers (`pie/providers/option_chain.py`):** added `OptionQuote`, `OptionChainSnapshot`, `YahooOptionChainProvider` (U.S. OCC `lot_size=100` for `REGULAR`), `NSEOptionChainProvider` (fails closed on HTTP 403/404), and `fetch_option_chain()`. Missing bid/ask/IV/OI/volume stay `None` (never filled with `0`).
+- **Real 25Δ Put/Call IV Skew (`pie/market/skew.py`):** added `calculate_option_chain_skew()` with linear delta interpolation and fail-closed validation; oscillator proxy retained explicitly as fallback when no chain is supplied.
+- **Live IV Simulation & Trade Estimation (`pie/market/simulation.py`, `pie/market/trade_estimate.py`):** GBM simulation uses matched leg IVs (`volatility_used`, `volatility_source`). `estimate_trade(..., option_chain=...)` prices from live mids, computes per-leg IV Greeks, records `pricing_source`, `skew_source`, `lot_size`, `max_leg_spread_pct`, `min_leg_open_interest`, and `chain_is_live`, and sizes Kelly per contract lot.
+- **Earnings Calendar & Hard Blackout Gate (`pie/providers/earnings.py`, `pie/risk/policy.py`):** added `StaticEarningsCalendarProvider`, `YahooEarningsCalendarProvider`, `CompositeEarningsCalendarProvider`, and `is_within_earnings_blackout()`. Added bid/ask spread, OI, optional `require_live_option_chain`, lot-size-aware margin/loss, and 14d pre / 2d post earnings blackout gates (fail closed when unavailable for single stocks; indices/ETFs marked `not_applicable`).
+- **5y Historical VIX Wiring (`data/market/VIX.csv`, `data/market/INDIAVIX.csv`, `pie/market/vix.py`, `pie/market/analysis.py`):** downloaded `^VIX` (1,258 rows) and `^INDIAVIX` (1,228 rows); added `infer_vix_symbol()`, `load_vix_history()`, and `compute_vix_change_20d()`, wired into `analyze_symbol_core()`, CLI, and Web with explicit `vix_change_is_ratio=False` plumbed through `matrix.py` / `strategy.py`.
+- Added 3 integrity tests in `tests/test_financial_integrity.py`.
+
 ### Added (Governance & Planning)
 - Created `ENGINE_AUDIT.md` consolidating 4 parallel read-only audit streams (Quantitative Research, Portfolio Risk, Software Architecture & Data Integrity, Independent Adversarial Review).
 - Updated `ARCHITECTURE.md` to reflect the actual 12-indicator / 11-rule Polars architecture and target Research / Production / Hard Risk Gate / Execution separation.

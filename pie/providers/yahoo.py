@@ -68,6 +68,66 @@ class UrllibHTTPClient:
             return JSONResponse(status_code=error.code, payload={})
 
 
+class YahooSessionClient:
+    """Cookie + crumb authenticated Yahoo Finance HTTP client (standard library)."""
+
+    _DEFAULT_UA = (
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+        "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
+    )
+
+    def __init__(self, timeout_seconds: float = 10.0) -> None:
+        self.timeout_seconds = timeout_seconds
+        self._cookie: str | None = None
+        self._crumb: str | None = None
+
+    def _ensure_session(self) -> tuple[str | None, str | None]:
+        if self._cookie and self._crumb:
+            return self._cookie, self._crumb
+        try:
+            req = Request("https://fc.yahoo.com/", headers={"User-Agent": self._DEFAULT_UA})
+            try:
+                with urlopen(req, timeout=self.timeout_seconds) as resp:
+                    raw_cookies = resp.headers.get_all("Set-Cookie") or []
+            except HTTPError as err:
+                raw_cookies = err.headers.get_all("Set-Cookie") or []
+            cookie = "; ".join(c.split(";", 1)[0].strip() for c in raw_cookies if c)
+            if not cookie:
+                return None, None
+            crumb_req = Request(
+                "https://query2.finance.yahoo.com/v1/test/getcrumb",
+                headers={"User-Agent": self._DEFAULT_UA, "Cookie": cookie},
+            )
+            with urlopen(crumb_req, timeout=self.timeout_seconds) as crumb_resp:
+                crumb = crumb_resp.read().decode("utf-8").strip()
+            if not crumb:
+                return None, None
+            self._cookie = cookie
+            self._crumb = crumb
+            return cookie, crumb
+        except Exception:
+            return None, None
+
+    def get(self, url: str, *, params: Mapping[str, str] | None = None) -> HTTPResponse:
+        """Issue an authenticated GET request with Yahoo cookie and crumb."""
+        cookie, crumb = self._ensure_session()
+        query = dict(params or {})
+        if crumb and "crumb" not in query:
+            query["crumb"] = crumb
+        request_url = f"{url}?{urlencode(query)}" if query else url
+        headers = {"User-Agent": self._DEFAULT_UA}
+        if cookie:
+            headers["Cookie"] = cookie
+        request = Request(request_url, headers=headers)
+        try:
+            with urlopen(request, timeout=self.timeout_seconds) as response:
+                return JSONResponse(
+                    status_code=response.status, payload=json.loads(response.read())
+                )
+        except HTTPError as error:
+            return JSONResponse(status_code=error.code, payload={})
+
+
 class YahooFinanceProvider(MarketDataProvider):
     """Retrieve Yahoo Finance chart data through an injected HTTP client."""
 

@@ -1,8 +1,9 @@
 """VIX index calculation algorithms (Option chain CBOE methodology & Realized Volatility estimator)."""
 
-import math
+from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Sequence
+import math
+from pathlib import Path
 
 import polars as pl
 
@@ -337,6 +338,58 @@ def calculate_vix_rank_and_percentile(
     below = sum(1 for v in window if v <= cur)
     iv_pct = round((below / len(window)) * 100.0, 1)
     return iv_rank, iv_pct
+
+
+def infer_vix_symbol(symbol: str) -> str:
+    """Map an equity/index symbol strictly to its regional volatility index."""
+    sym = symbol.strip().upper()
+    is_indian = (
+        sym.endswith(".NS")
+        or sym.endswith(".BO")
+        or sym.startswith("^NSE")
+        or sym.startswith("^BSE")
+        or "NIFTY" in sym
+    )
+    return "^INDIAVIX" if is_indian else "^VIX"
+
+
+def load_vix_history(
+    vix_symbol: str,
+    storage_dir: Path = Path("data/market"),
+) -> list[float]:
+    """Load historical daily VIX closes from local CSV cache (never fills nulls with 0)."""
+    from pie.market_data.csv_loader import load_cached_market_data
+
+    df = load_cached_market_data(vix_symbol, storage_dir=storage_dir)
+    if df is None or "close" not in df.columns or df.height == 0:
+        return []
+    out: list[float] = []
+    for raw in df.get_column("close").to_list():
+        if raw is None:
+            continue
+        try:
+            val = float(raw)
+        except (TypeError, ValueError):
+            continue
+        if math.isfinite(val) and val > 0.0:
+            out.append(val)
+    return out
+
+
+def compute_vix_change_20d(vix_history: Sequence[float]) -> float | None:
+    """Return 20-trading-day VIX percentage change (e.g. ``25.0`` = +25%), else None."""
+    clean = [
+        float(v)
+        for v in vix_history
+        if v is not None and math.isfinite(float(v)) and float(v) > 0.0
+    ]
+    if len(clean) < 21:
+        return None
+    prev = clean[-21]
+    cur = clean[-1]
+    if prev <= 0.0:
+        return None
+    return round(((cur - prev) / prev) * 100.0, 2)
 
 
 def fetch_live_vix(symbol: str = "^INDIAVIX") -> float | None:

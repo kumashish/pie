@@ -22,6 +22,8 @@ class SimulationResult:
     simulated_95th_percentile_price: float
     cvar_95: float = 0.0  # Expected Shortfall (mean loss in worst 5% tail)
     valid: bool = True
+    volatility_used: float = 0.0  # Annualized vol (%) used in GBM diffusion
+    volatility_source: str = "input"
 
 
 def run_monte_carlo_simulation(
@@ -35,15 +37,33 @@ def run_monte_carlo_simulation(
     is_credit: bool | None = None,
     dividend_yield: float = 0.0,
     seed: int = 42,
+    leg_ivs: Sequence[float | None] | None = None,
+    volatility_source: str = "index_vix",
 ) -> SimulationResult:
     """Run Geometric Brownian Motion (GBM) path simulations including net premium.
+
+    When ``leg_ivs`` (annualized %) contains positive finite values from a live option
+    chain, the simulation uses their mean as the terminal diffusion volatility rather
+    than flat index VIX.
 
     Signed ``net_premium`` convention:
       - ``is_credit=None``: positive = debit paid, negative = credit received.
       - ``is_credit=True``: ``abs(net_premium)`` added as upfront credit received.
       - ``is_credit=False``: ``abs(net_premium)`` subtracted as upfront debit paid.
     """
-    if spot_price <= 0.0 or days_to_expiry <= 0 or num_paths <= 0 or annualized_vix <= 0.0:
+    valid_leg_ivs = [
+        float(v)
+        for v in (leg_ivs or ())
+        if v is not None and math.isfinite(float(v)) and float(v) > 0.0
+    ]
+    if valid_leg_ivs:
+        eff_vol_pct = round(sum(valid_leg_ivs) / len(valid_leg_ivs), 2)
+        eff_vol_source = "option_chain_iv"
+    else:
+        eff_vol_pct = annualized_vix
+        eff_vol_source = volatility_source
+
+    if spot_price <= 0.0 or days_to_expiry <= 0 or num_paths <= 0 or eff_vol_pct <= 0.0:
         return SimulationResult(
             paths_simulated=0,
             probability_of_profit=0.0,
@@ -54,6 +74,8 @@ def run_monte_carlo_simulation(
             simulated_95th_percentile_price=spot_price,
             cvar_95=0.0,
             valid=False,
+            volatility_used=0.0,
+            volatility_source=eff_vol_source,
         )
 
     parsed = [_parse_leg(leg, spot_price) for leg in legs]
@@ -65,7 +87,7 @@ def run_monte_carlo_simulation(
         cashflow = -net_premium
 
     t = days_to_expiry / 365.0
-    sigma = annualized_vix / 100.0
+    sigma = eff_vol_pct / 100.0
     mu = risk_free_rate - dividend_yield
 
     drift = (mu - 0.5 * sigma * sigma) * t
@@ -108,4 +130,6 @@ def run_monte_carlo_simulation(
         simulated_95th_percentile_price=p95_price,
         cvar_95=cvar_95,
         valid=True,
+        volatility_used=eff_vol_pct,
+        volatility_source=eff_vol_source,
     )

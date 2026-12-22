@@ -68,6 +68,8 @@ def score_all_strategies(
     benchmark_regime: str | None = None,
     vix: float | None = None,
     vix_change_20d: float | None = None,
+    *,
+    vix_change_is_ratio: bool | None = None,
 ) -> dict[StrategyType, StrategyFitScore]:
     """Calculate a 0-100% confidence/suitability score for every candidate strategy."""
     confluence = evaluate_regime_confluence(
@@ -75,6 +77,7 @@ def score_all_strategies(
         benchmark_regime=benchmark_regime,
         vix=vix,
         vix_change_20d=vix_change_20d,
+        vix_change_is_ratio=vix_change_is_ratio,
     )
 
     trend_val = analysis.trend_score.value
@@ -506,6 +509,8 @@ def select_strategy(
     benchmark_regime: str | None = None,
     vix: float | None = None,
     vix_change_20d: float | None = None,
+    *,
+    vix_change_is_ratio: bool | None = None,
 ) -> StrategyRecommendation:
     """Select the option strategy that achieves the highest fit score."""
     if analysis.confidence.value < MINIMUM_CONFIDENCE:
@@ -517,12 +522,21 @@ def select_strategy(
 
     iv = iv_rank if iv_rank is not None else 50.0
     all_scores = score_all_strategies(
-        analysis, iv, benchmark_regime=benchmark_regime, vix=vix, vix_change_20d=vix_change_20d
+        analysis,
+        iv,
+        benchmark_regime=benchmark_regime,
+        vix=vix,
+        vix_change_20d=vix_change_20d,
+        vix_change_is_ratio=vix_change_is_ratio,
     )
     fit_map = {stype.value: fit.score for stype, fit in all_scores.items()}
 
     confluence = evaluate_regime_confluence(
-        analysis=analysis, benchmark_regime=benchmark_regime, vix=vix, vix_change_20d=vix_change_20d
+        analysis=analysis,
+        benchmark_regime=benchmark_regime,
+        vix=vix,
+        vix_change_20d=vix_change_20d,
+        vix_change_is_ratio=vix_change_is_ratio,
     )
 
     if confluence.is_vix_spiking:

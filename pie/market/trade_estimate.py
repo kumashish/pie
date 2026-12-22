@@ -18,8 +18,9 @@ from pie.market.greeks import (
 )
 from pie.market.payoff import calculate_payoff_diagram
 from pie.market.simulation import run_monte_carlo_simulation
-from pie.market.skew import calculate_volatility_skew
+from pie.market.skew import calculate_option_chain_skew, calculate_volatility_skew
 from pie.market.strategy import StrategyRecommendation, StrategyType
+from pie.providers.option_chain import OptionChainSnapshot, OptionQuote
 
 # Strategy DTE Framework Mapping (Strict 30-60 DTE Target Windows)
 STRATEGY_DTE_CONFIGS = {
@@ -194,6 +195,12 @@ class EstimatedTrade(DomainModel):
     take_profit_rule: str = "50% Max Profit"
     stop_loss_rule: str = "100% Credit Loss (1:1 Risk Limit) or EMA20 Breach"
     target_dte_window: str = "30-60 DTE"
+    pricing_source: str = "bs_theoretical"
+    skew_source: str | None = None
+    lot_size: int | None = None
+    max_leg_spread_pct: float | None = None
+    min_leg_open_interest: int | None = None
+    chain_is_live: bool = False
 
 
 CREDIT_SPREAD_TARGET_DELTA = 0.28
@@ -346,22 +353,26 @@ def estimate_trade(
     historical_returns: list[float] | tuple[float, ...] | None = None,
     allow_nifty_weekly: bool = False,
     target_short_delta: float | None = None,
+    option_chain: OptionChainSnapshot | None = None,
 ) -> EstimatedTrade | None:
-    """Estimate an option or cash trade from spot/VIX inputs using Black-Scholes pricing."""
+    """Estimate an option or cash trade using live option-chain quotes when provided, else BS."""
     if recommendation.strategy == StrategyType.NO_TRADE:
         return None
 
     today = as_of or date.today()
-    expiration = _select_expiration(
-        today,
-        recommendation.strategy,
-        symbol,
-        annualized_vix=annualized_vix,
-        atr14=atr14,
-        spot_price=spot_price,
-        trend_score=trend_score,
-        allow_nifty_weekly=allow_nifty_weekly,
-    )
+    if option_chain is not None and option_chain.expiration > today:
+        expiration = option_chain.expiration
+    else:
+        expiration = _select_expiration(
+            today,
+            recommendation.strategy,
+            symbol,
+            annualized_vix=annualized_vix,
+            atr14=atr14,
+            spot_price=spot_price,
+            trend_score=trend_score,
+            allow_nifty_weekly=allow_nifty_weekly,
+        )
     days_to_expiry = max(1, (expiration - today).days)
     expected_move = spot_price * (annualized_vix / 100.0) * math.sqrt(days_to_expiry / 365.0)
     increment = _strike_increment(symbol, spot_price)
@@ -724,29 +735,68 @@ def estimate_trade(
         or (trend_score is not None and trend_score < 5.0 and recommendation.strategy in (StrategyType.CREDIT_SPREAD, StrategyType.BROKEN_WING_BUTTERFLY))
     )
 
-    # Calculate Black-Scholes-Merton Greeks & theoretical signed net premium
+    # Calculate Greeks & net premium: prefer live option-chain mids/IVs when ALL option legs match
     # Convention: positive net_premium = debit paid, negative net_premium = credit received
     vol = max(0.05, annualized_vix / 100.0)
     is_cash_equity = recommendation.strategy in (StrategyType.CASH_SWING_LONG, StrategyType.CASH_SWING_SHORT)
     is_future_hybrid = recommendation.strategy in (StrategyType.COVERED_FUTURE, StrategyType.PROTECTED_FUTURE)
 
+    matched_quotes: list[OptionQuote | None] = []
+    if option_chain is not None and not is_cash_equity:
+        for idx, leg in enumerate(legs):
+            if is_future_hybrid and idx == 0:
+                matched_quotes.append(None)
+            else:
+                matched_quotes.append(option_chain.find_quote(leg.right.value, leg.strike, tol=1e-3))
+
+    option_indices = [i for i in range(len(legs)) if not is_cash_equity and not (is_future_hybrid and i == 0)]
+    use_chain_pricing = bool(
+        option_chain is not None
+        and option_indices
+        and len(matched_quotes) == len(legs)
+        and all(
+            (q := matched_quotes[i]) is not None and q.mid is not None and q.mid > 0.0
+            for i in option_indices
+        )
+    )
+
     greeks_list: list[OptionGreeks] = []
+    leg_ivs: list[float | None] = []
     net_premium = 0.0
+    spread_pcts: list[float] = []
+    ois: list[int] = []
     for idx, leg in enumerate(legs):
         sign = 1.0 if leg.action.lower() in ("buy", "long") else -1.0
         if is_cash_equity or (is_future_hybrid and idx == 0):
             # Linear equity / futures leg: exact delta = +/-1.0, zero gamma/theta/vega
             greeks_list.append(OptionGreeks(delta=sign, gamma=0.0, theta=0.0, vega=0.0, rho=0.0))
+            leg_ivs.append(None)
         else:
             is_call = leg.right == OptionRight.CALL
+            mq = matched_quotes[idx] if use_chain_pricing else None
+            leg_vol = (mq.iv / 100.0) if (mq is not None and mq.iv is not None and mq.iv > 0.0) else vol
+            leg_ivs.append(mq.iv if (mq is not None and mq.iv is not None and mq.iv > 0.0) else None)
+            if mq is not None and mq.mid is not None:
+                px = mq.mid
+                if mq.spread_pct is not None:
+                    spread_pcts.append(mq.spread_pct)
+                if mq.oi is not None:
+                    ois.append(mq.oi)
+            else:
+                px = calculate_option_price(
+                    spot_price, leg.strike, days_to_expiry, leg_vol, is_call=is_call, risk_free_rate=rfr
+                )
             g = calculate_greeks(
-                spot_price, leg.strike, days_to_expiry, vol, is_call=is_call, risk_free_rate=rfr
-            )
-            px = calculate_option_price(
-                spot_price, leg.strike, days_to_expiry, vol, is_call=is_call, risk_free_rate=rfr
+                spot_price, leg.strike, days_to_expiry, leg_vol, is_call=is_call, risk_free_rate=rfr
             )
             greeks_list.append(g)
             net_premium += sign * px
+
+    pricing_source = "option_chain" if use_chain_pricing else "bs_theoretical"
+    lot_size = option_chain.lot_size if (option_chain is not None and use_chain_pricing) else None
+    max_leg_spread_pct = max(spread_pcts) if spread_pcts else None
+    min_leg_open_interest = min(ois) if ois else None
+    chain_is_live = bool(option_chain is not None and use_chain_pricing and option_chain.is_live)
 
     net_premium = round(net_premium, 2)
     legs_with_greeks = tuple(
@@ -826,18 +876,19 @@ def estimate_trade(
             take_profit = round(spot_price * 1.03, 2)
 
     fit_score = recommendation.fit_scores.get(recommendation.strategy.value, 50.0)
+    lot_multiplier = lot_size if (lot_size is not None and lot_size > 0) else 1
     kelly = calculate_kelly_sizing(
         fit_score,
         recommendation.strategy,
         payout_ratio=payout_ratio,
-        max_loss_per_lot=margin_req if margin_req > 0 else None,
+        max_loss_per_lot=(margin_req * lot_multiplier) if margin_req > 0 else None,
     )
 
-    # Feature 1: PnL Payoff Diagram (real signed BS net_premium)
+    # Feature 1: PnL Payoff Diagram (real signed net_premium)
     payoff_diag = calculate_payoff_diagram(spot_price, legs_with_greeks, net_premium=net_premium)
     payoff_pts = tuple({"price": pt.price, "pnl": pt.pnl} for pt in payoff_diag.points)
 
-    # Feature 2: Monte Carlo 10k Simulation with real net_premium & CVaR 95%
+    # Feature 2: Monte Carlo 10k Simulation (uses live leg IVs when option chain matched)
     sim_res = run_monte_carlo_simulation(
         spot_price,
         annualized_vix,
@@ -845,18 +896,39 @@ def estimate_trade(
         legs_with_greeks,
         risk_free_rate=rfr,
         net_premium=net_premium,
+        leg_ivs=leg_ivs if use_chain_pricing else None,
+        volatility_source=vix_source,
     )
 
-    # Feature 3: Volatility Skew Proxy (only when real oscillator inputs supplied)
+    # Feature 3: Volatility Skew (prefer real 25-delta IV skew from option chain)
     vol_skew_25d: float | None = None
-    if rsi is not None or pct_b is not None:
+    skew_source: str | None = None
+    if option_chain is not None:
+        chain_skew = calculate_option_chain_skew(option_chain, risk_free_rate=rfr, as_of=today)
+        if chain_skew.valid and chain_skew.skew_25_delta is not None:
+            vol_skew_25d = chain_skew.skew_25_delta
+            skew_source = chain_skew.source
+    elif rsi is not None or pct_b is not None:
         skew_res = calculate_volatility_skew(spot_price, annualized_vix, rsi=rsi, pct_b=pct_b)
         vol_skew_25d = skew_res.skew_25_delta
+        skew_source = skew_res.source
 
     # Feature 4: Backtest Sharpe ONLY when actual historical returns are supplied (never fake)
     bt_sharpe: float | None = None
     if historical_returns:
         bt_sharpe = run_walk_forward_backtest(historical_returns, risk_free_rate=rfr).sharpe_ratio
+
+    disclaimer = (
+        (
+            f"Priced from option-chain mid quotes ({option_chain.source if option_chain else 'option_chain'}); "
+            "slippage, brokerage commissions, taxes, and assignment fees are not included."
+        )
+        if use_chain_pricing
+        else (
+            "Estimated using Black-Scholes theoretical pricing from spot and annualized VIX only; "
+            "live bid/ask, option-chain IV skew, liquidity, taxes, and slippage are not included."
+        )
+    )
 
     return EstimatedTrade(
         strategy=recommendation.strategy,
@@ -867,10 +939,7 @@ def estimate_trade(
         expected_move=round(expected_move, 2),
         legs=legs_with_greeks,
         exit_strategy=exit_strategy,
-        disclaimer=(
-            "Estimated using Black-Scholes theoretical pricing from spot and annualized VIX only; "
-            "live bid/ask, option-chain IV skew, liquidity, taxes, and slippage are not included."
-        ),
+        disclaimer=disclaimer,
         kelly_sizing=kelly,
         roc_percentage=roc_pct,
         margin_required=margin_req,
@@ -892,6 +961,12 @@ def estimate_trade(
         breakeven_win_rate=breakeven_win_rate,
         actual_wing_width=actual_wing_width,
         payoff_points=payoff_pts,
+        pricing_source=pricing_source,
+        skew_source=skew_source,
+        lot_size=lot_size,
+        max_leg_spread_pct=max_leg_spread_pct,
+        min_leg_open_interest=min_leg_open_interest,
+        chain_is_live=chain_is_live,
         take_profit_rule=(
             "25% Max Profit (Iron Fly Target)"
             if recommendation.strategy == StrategyType.IRON_BUTTERFLY

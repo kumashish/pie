@@ -604,3 +604,107 @@ def test_mtf_resample_preserves_null_volume_and_aligns_session() -> None:
     out = resample_ohlcv(df, "1h", is_india=True)
     assert out.height == 1
     assert out["volume"][0] is None
+
+
+# --- Live Option Chain, 25Δ IV Skew, Earnings Blackout, VIX History ---
+
+def test_option_chain_pricing_skew_and_null_safety() -> None:
+    from pie.market.skew import calculate_option_chain_skew
+    from pie.providers.option_chain import OptionChainSnapshot, OptionQuote
+
+    missing = OptionQuote(strike=500.0, right="put", bid=None, ask=2.0)
+    assert missing.mid is None
+    assert missing.spread_pct is None
+
+    crossed = OptionQuote(strike=500.0, right="put", bid=3.0, ask=2.0)
+    assert crossed.mid is None
+
+    exp = date(2026, 8, 28)
+    as_of = date(2026, 7, 22)
+    quotes = (
+        OptionQuote(strike=480.0, right="put", bid=4.8, ask=5.0, iv=22.0, oi=500, delta=-0.25, expiration=exp),
+        OptionQuote(strike=470.0, right="put", bid=2.9, ask=3.1, iv=24.0, oi=400, delta=-0.16, expiration=exp),
+        OptionQuote(strike=520.0, right="call", bid=4.4, ask=4.6, iv=18.0, oi=600, delta=0.25, expiration=exp),
+        OptionQuote(strike=530.0, right="call", bid=2.4, ask=2.6, iv=17.0, oi=450, delta=0.16, expiration=exp),
+    )
+    chain = OptionChainSnapshot(
+        symbol="SPY",
+        underlying_price=500.0,
+        expiration=exp,
+        lot_size=100,
+        source="unit_test",
+        captured_at=datetime(2026, 7, 22, 12, 0),
+        quotes=quotes,
+        is_live=True,
+    )
+    skew = calculate_option_chain_skew(chain, as_of=as_of)
+    assert skew.valid is True
+    assert skew.source == "option_chain"
+    assert skew.put_25d_iv == 22.0
+    assert skew.call_25d_iv == 18.0
+    assert skew.skew_25_delta == 4.0
+
+    # Empty chain must fail closed
+    empty_chain = OptionChainSnapshot(
+        symbol="SPY", underlying_price=500.0, expiration=exp, lot_size=100,
+        source="unit_test", captured_at=datetime(2026, 7, 22, 12, 0), quotes=(),
+    )
+    bad_skew = calculate_option_chain_skew(empty_chain, as_of=as_of)
+    assert bad_skew.valid is False
+    assert bad_skew.skew_25_delta is None
+
+
+def test_earnings_blackout_and_liquidity_risk_gates() -> None:
+    from pie.providers.earnings import EarningsEvent, EarningsStatus, is_within_earnings_blackout
+
+    as_of = date(2026, 7, 22)
+    pre = EarningsEvent(symbol="AAPL", earnings_date=date(2026, 8, 1), status=EarningsStatus.CONFIRMED, source="test", is_confirmed=True)
+    in_bo, msg = is_within_earnings_blackout(pre, as_of=as_of, pre_days=14, post_days=2)
+    assert in_bo is True and msg is not None
+
+    post = EarningsEvent(symbol="AAPL", earnings_date=date(2026, 7, 21), status=EarningsStatus.ESTIMATED, source="test")
+    assert is_within_earnings_blackout(post, as_of=as_of, pre_days=14, post_days=2)[0] is True
+
+    safe = EarningsEvent(symbol="AAPL", earnings_date=date(2026, 9, 15), status=EarningsStatus.ESTIMATED, source="test")
+    assert is_within_earnings_blackout(safe, as_of=as_of, pre_days=14, post_days=2)[0] is False
+
+    unavail = EarningsEvent(symbol="AAPL", earnings_date=None, status=EarningsStatus.UNAVAILABLE, source="test")
+    assert is_within_earnings_blackout(unavail, as_of=as_of)[0] is True
+
+    rec = StrategyRecommendation(strategy=StrategyType.CREDIT_SPREAD, actionable=True, rationale="Bullish credit spread")
+    trade = estimate_trade("AAPL", 200.0, 25.0, rec, "test", as_of=as_of)
+    assert trade is not None
+    # Single stock with unavailable earnings fails closed
+    rc_missing = evaluate_trade_risk("AAPL", trade, vix=18.0, as_of=as_of, earnings_event=unavail)
+    assert rc_missing.approved is False
+    assert any("earnings" in b.lower() for b in rc_missing.breaches)
+
+    # Wide bid/ask spread + low OI on option-chain trade fail closed
+    illiquid = trade.model_copy(
+        update={
+            "pricing_source": "option_chain",
+            "chain_is_live": True,
+            "max_leg_spread_pct": 18.5,
+            "min_leg_open_interest": 12,
+        }
+    )
+    rc_liq = evaluate_trade_risk("AAPL", illiquid, vix=18.0, as_of=as_of, earnings_event=safe)
+    assert rc_liq.approved is False
+    assert any("bid-ask spread" in b.lower() for b in rc_liq.breaches)
+    assert any("open interest" in b.lower() for b in rc_liq.breaches)
+
+
+def test_vix_history_loader_and_20d_change() -> None:
+    from pie.market.vix import calculate_vix_rank_and_percentile, compute_vix_change_20d, infer_vix_symbol, load_vix_history
+
+    assert infer_vix_symbol("^NSEI") == "^INDIAVIX"
+    assert infer_vix_symbol("AAPL") == "^VIX"
+    us_hist = load_vix_history("^VIX")
+    in_hist = load_vix_history("^INDIAVIX")
+    assert len(us_hist) >= 252
+    assert len(in_hist) >= 252
+    us_ivr, us_ivp = calculate_vix_rank_and_percentile(us_hist)
+    assert us_ivr is not None and 0.0 <= us_ivr <= 100.0
+    assert us_ivp is not None and 0.0 <= us_ivp <= 100.0
+    chg = compute_vix_change_20d([20.0] * 20 + [25.0])
+    assert chg == 25.0

@@ -12,6 +12,7 @@ from pydantic import Field
 from pie.core.models import DomainModel
 from pie.market.strategy import StrategyType
 from pie.market.trade_estimate import EstimatedTrade, OptionRight
+from pie.providers.earnings import EarningsEvent, EarningsStatus, is_index_or_etf, is_within_earnings_blackout
 
 UNDEFINED_RISK_STRATEGIES = frozenset({
     StrategyType.NAKED_CALL,
@@ -69,6 +70,12 @@ class RiskPolicy(DomainModel):
     weekly_loss_throttle_pct: float = Field(default=-4.0, lt=0.0)
     monthly_drawdown_pause_pct: float = Field(default=-8.0, lt=0.0)
     kill_switch_drawdown_pct: float = Field(default=-12.0, lt=0.0)
+    max_bid_ask_spread_pct: float = Field(default=10.0, gt=0.0, le=100.0)
+    min_option_open_interest: int = Field(default=100, ge=0)
+    require_live_option_chain: bool = False
+    earnings_blackout_pre_days: int = Field(default=14, ge=0)
+    earnings_blackout_post_days: int = Field(default=2, ge=0)
+    fail_closed_on_missing_earnings: bool = True
 
 
 class PortfolioRiskState(DomainModel):
@@ -134,6 +141,7 @@ def evaluate_trade_risk(
     sector: str | None = None,
     trade_max_loss: float | None = None,
     as_of: date | None = None,
+    earnings_event: EarningsEvent | None = None,
 ) -> RiskCheckResult:
     """Evaluate all deterministic hard risk limits for a candidate trade.
 
@@ -229,6 +237,48 @@ def evaluate_trade_risk(
             f"Position sizing returned 0% allocation: no positive edge under current assumptions{be_txt}."
         )
 
+    # 4b. Option-chain liquidity & live-feed gates
+    is_cash_trade = trade.strategy in {StrategyType.CASH_SWING_LONG, StrategyType.CASH_SWING_SHORT}
+    if cfg.require_live_option_chain and not is_cash_trade and not trade.chain_is_live:
+        breaches.append(
+            "Live option-chain pricing required by policy, but trade used theoretical BS estimates."
+        )
+    if trade.pricing_source == "option_chain":
+        if trade.max_leg_spread_pct is not None and trade.max_leg_spread_pct > cfg.max_bid_ask_spread_pct:
+            breaches.append(
+                f"Option leg bid-ask spread ({trade.max_leg_spread_pct:.1f}%) exceeds {cfg.max_bid_ask_spread_pct:.1f}% limit."
+            )
+        if trade.min_leg_open_interest is not None and trade.min_leg_open_interest < cfg.min_option_open_interest:
+            breaches.append(
+                f"Option leg open interest ({trade.min_leg_open_interest}) is below {cfg.min_option_open_interest} minimum."
+            )
+
+    # 4c. Corporate earnings blackout gate (14d pre / 2d post; fail closed when unavailable)
+    if not is_index_or_etf(symbol):
+        if earnings_event is None:
+            if cfg.fail_closed_on_missing_earnings:
+                breaches.append(
+                    f"Earnings calendar unavailable for single stock '{symbol}' (fail-closed)."
+                )
+            else:
+                warnings.append(f"Earnings calendar not supplied for single stock '{symbol}'.")
+        elif earnings_event.status == EarningsStatus.UNAVAILABLE:
+            if cfg.fail_closed_on_missing_earnings:
+                breaches.append(
+                    f"Earnings date unavailable for '{symbol}' ({earnings_event.source}) — fail-closed."
+                )
+            else:
+                warnings.append(f"Earnings date unavailable for '{symbol}' ({earnings_event.source}).")
+        else:
+            in_blackout, bo_reason = is_within_earnings_blackout(
+                earnings_event,
+                as_of=today,
+                pre_days=cfg.earnings_blackout_pre_days,
+                post_days=cfg.earnings_blackout_post_days,
+            )
+            if in_blackout and bo_reason:
+                breaches.append(bo_reason)
+
     # 5. Portfolio-level book isolation & hard limits
     if portfolio is not None:
         if portfolio.book != book:
@@ -262,7 +312,8 @@ def evaluate_trade_risk(
                 f"Open positions ({portfolio.open_positions}) reached cap ({max_positions}) for {tier} volatility."
             )
 
-        proposed_margin = max(0.0, trade.margin_required)
+        lot_mult = trade.lot_size if (trade.lot_size is not None and trade.lot_size > 0) else 1
+        proposed_margin = max(0.0, trade.margin_required) * lot_mult
         projected_margin_pct = ((portfolio.margin_used + proposed_margin) / portfolio.nlv) * 100.0
         if projected_margin_pct > max_margin_pct:
             breaches.append(
@@ -275,7 +326,7 @@ def evaluate_trade_risk(
                 f"Projected cash reserve ({cash_reserve_pct:.1f}%) falls below {min_cash_pct:.1f}% floor."
             )
 
-        cand_loss = trade_max_loss if trade_max_loss is not None else max(0.0, trade.margin_required)
+        cand_loss = trade_max_loss if trade_max_loss is not None else proposed_margin
         cand_loss_pct = (cand_loss / portfolio.nlv) * 100.0
         if cand_loss_pct > max_loss_pct:
             breaches.append(

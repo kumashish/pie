@@ -19,9 +19,12 @@ Tracked items for future sessions so work can resume without losing context.
 - [x] Extract shared `pie/market/analysis.py:analyze_symbol_core()` and wire into both `pie/cli/app.py` and `pie/web/server.py`.
 - [x] Add `use_sma_seed` canonical Wilder/EMA SMA seeding option to `EMA`, `RSI`, `ATR`, and `ADX` (`default=False` for backward compat).
 - [x] Achieve **0 strict `mypy` errors** across 17 core quant/risk modules (including all 24 legacy errors in `trade_estimate.py`) and **0 `ruff F/E9/B` errors** across 14 core modules.
+- [x] Wire live option-chain providers (`pie/providers/option_chain.py`: Yahoo v7 authenticated cookie/crumb for U.S. + NSE India adapter failing closed on HTTP blocks) into `estimate_trade`, `skew.py`, `simulation.py`, `pie/risk/policy.py` (bid/ask spread, OI, lot-size-aware margin, optional `require_live_option_chain`), `pie/market/analysis.py`, CLI, and Web.
+- [x] Replace oscillator-based `skew.py` proxy with real 25-delta Put/Call IV skew (`calculate_option_chain_skew()` with linear Δ-interpolation and fail-closed validation; oscillator proxy retained explicitly as fallback when no chain is supplied).
+- [x] Integrate structured earnings calendar provider (`pie/providers/earnings.py`: static verified JSON + Yahoo `quoteSummary` `calendarEvents` for U.S. & India equities; indices/ETFs marked `not_applicable`) with hard 14-day pre / 2-day post blackout gate in `pie/risk/policy.py` (fail closed when unavailable).
+- [x] Download 5y historical VIX CSVs (`data/market/VIX.csv`: 1,258 rows; `data/market/INDIAVIX.csv`: 1,228 rows) and wire `load_vix_history()` / `compute_vix_change_20d()` + explicit `vix_change_is_ratio=False` into `pie/market/analysis.py` for true 252-day IVR/IVP and 20-day VIX spike detection.
 
-## Remaining (Requires External Live / Paid Data)
-- [ ] Wire live NSE/US option-chain feeds (`bid`, `ask`, `IV`, `OI`, contract lot sizes) into `estimate_trade`, `skew.py`, `simulation.py`, and `pie/risk/policy.py`.
-- [ ] Replace oscillator-based `skew.py` proxy with real 25-delta Put/Call IV skew from option chains.
-- [ ] Integrate a structured earnings calendar API (14-day pre / 2-day post blackout; fail closed when unavailable).
-- [ ] Download & wire historical VIX time-series CSVs (`^INDIAVIX`, `^VIX`) into `compute_iv_rank()` / `calculate_vix_rank_and_percentile()`.
+## Remaining / Optional External Follow-Ups
+- [ ] NSE live option-chain endpoint currently returns HTTP 403/404 from this environment without browser/broker session; connect an authorized broker/exchange feed (e.g. Zerodha Kite / Upstox / Angel One / NSE v3) into `OptionChainProvider` when credentials are approved.
+- [ ] Optionally enforce earnings blackout against the trade's **expiration date** (not only entry date) for short-gamma trades spanning an upcoming earnings report (e.g., `AAPL` 2027-01-29 expiry vs 2027-01-28 earnings).
+- [ ] Optionally align cached OHLCV spot with `option_chain.underlying_price` on stale offline runs (or skip option-chain pricing if spot divergence exceeds a tolerance threshold).

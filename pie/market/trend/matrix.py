@@ -2,9 +2,8 @@
 
 from dataclasses import dataclass
 from enum import StrEnum
-from typing import Any
 
-from pie.market.trend.models import MarketRegime, TrendAnalysis
+from pie.market.trend.models import TrendAnalysis
 
 
 class VolatilityRegime(StrEnum):
@@ -142,6 +141,8 @@ def evaluate_regime_confluence(
     benchmark_regime: str | None = None,
     vix: float | None = None,
     vix_change_20d: float | None = None,
+    *,
+    vix_change_is_ratio: bool | None = None,
 ) -> RegimeConfluenceResult:
     """Evaluate full regime matrix confluence for market strategy scoring."""
     # Check VIX indicators from analysis if not explicitly provided
@@ -153,7 +154,9 @@ def evaluate_regime_confluence(
     if vix_chg is None:
         vix_chg = analysis.indicator_values.get("VIX_20D_CHANGE") or analysis.indicator_values.get("vix_20d_change")
 
-    vix_regime, is_spiking, vix_msg = evaluate_vix_spiking(vix_val, vix_chg)
+    vix_regime, is_spiking, vix_msg = evaluate_vix_spiking(
+        vix_val, vix_chg, vix_change_is_ratio=vix_change_is_ratio
+    )
     bm_bull_pen, bm_bear_pen, bm_msg = evaluate_benchmark_confluence(benchmark_regime)
 
     last_price = analysis.indicator_values.get("last_price")

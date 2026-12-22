@@ -7,11 +7,9 @@ from pathlib import Path
 from typing import Any
 import urllib.parse
 
-from pie.market.indicators.engine import IndicatorEngine
 from pie.market.indicators.multi_timeframe_sma import MultiTimeframeSMA200Analyzer
-from pie.market.strategy import StrategyRecommendation, StrategyType, score_all_strategies, select_strategy
+from pie.market.strategy import StrategyRecommendation, StrategyType, score_all_strategies
 from pie.market.trade_estimate import estimate_trade
-from pie.market.trend.engine import TrendEngine
 from pie.market_data.csv_loader import load_cached_market_data, save_market_data
 from pie.market_data.exceptions import MarketDataError
 from pie.market_data.snapshots import SnapshotBuilder
@@ -162,6 +160,20 @@ def analyze_symbol(symbol: str, *, include_mtf_sma: bool = True) -> dict[str, An
     except Exception:
         headlines_combined = ""
 
+    from pie.providers.earnings import (
+        CompositeEarningsCalendarProvider,
+        StaticEarningsCalendarProvider,
+    )
+    from pie.providers.option_chain import fetch_option_chain
+
+    live_chain = None if used_cached_daily else fetch_option_chain(sym_upper)
+    earnings_provider = (
+        StaticEarningsCalendarProvider()
+        if used_cached_daily
+        else CompositeEarningsCalendarProvider()
+    )
+    earnings_ev = earnings_provider.fetch_next_earnings(sym_upper)
+
     snapshot = SnapshotBuilder().build(sym_upper, history)[-1]
     core = analyze_symbol_core(
         sym_upper,
@@ -176,6 +188,8 @@ def analyze_symbol(symbol: str, *, include_mtf_sma: bool = True) -> dict[str, An
             "HMM_BEAR_PROB": hmm_probs["hmm_bear_prob"],
             "HMM_NEUTRAL_PROB": hmm_probs["hmm_neutral_prob"],
         },
+        option_chain=live_chain,
+        earnings_event=earnings_ev,
     )
     indicators = core.indicators
     trend_analysis = core.trend
@@ -342,6 +356,12 @@ def analyze_symbol(symbol: str, *, include_mtf_sma: bool = True) -> dict[str, An
             "breaches": list(risk_check.breaches),
             "warnings": list(risk_check.warnings),
         },
+        "earnings": {
+            "status": earnings_ev.status.value,
+            "date": earnings_ev.earnings_date.isoformat() if earnings_ev.earnings_date else None,
+            "source": earnings_ev.source,
+            "is_confirmed": earnings_ev.is_confirmed,
+        },
         "strategy_type": recommendation.strategy.value,
         "strategy_display": recommendation.strategy.value.replace("_", " ").title(),
         "trade_profile": get_trade_profile(recommendation.strategy.value),
@@ -372,6 +392,12 @@ def analyze_symbol(symbol: str, *, include_mtf_sma: bool = True) -> dict[str, An
             "var_95": trade_est.var_95,
             "cvar_95": trade_est.cvar_95,
             "vol_skew_25d": trade_est.vol_skew_25d,
+            "skew_source": trade_est.skew_source,
+            "pricing_source": trade_est.pricing_source,
+            "chain_is_live": trade_est.chain_is_live,
+            "lot_size": trade_est.lot_size,
+            "max_leg_spread_pct": trade_est.max_leg_spread_pct,
+            "min_leg_open_interest": trade_est.min_leg_open_interest,
             "backtest_sharpe": trade_est.backtest_sharpe,
             "payoff_points": trade_est.payoff_points,
             "kelly_sizing": {
