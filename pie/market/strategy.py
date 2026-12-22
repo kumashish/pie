@@ -193,11 +193,21 @@ def score_all_strategies(
 
     raw_scores: dict[StrategyType, tuple[float, str]] = {}
 
-    # Explicit Upfront Credit Collection Preference (+12.0 pts boost for net credit strategies)
-    credit_preference_bonus = 12.0
-    credit_structure_bonus = 8.0   # Enhanced score bonus for defined-risk 30-60 DTE credit structures
-    theta_harvest_bonus = 10.0      # Bonus for positive theta decay credit strategies
+    # Explicit Upfront Credit Collection Preference (rebalanced to avoid IC/BWB saturation)
+    credit_preference_bonus = 6.0
+    credit_structure_bonus = 5.0
+    theta_harvest_bonus = 4.0
     naked_trade_penalty = 25.0     # Penalty for naked options or unhedged trades to manage tail risk
+
+    is_bearish_setup = trend_val < 5.0
+    cs_rsi_bonus = rsi_bear_bonus if is_bearish_setup else rsi_bull_bonus
+    cs_sr_bonus = resistance_bonus if is_bearish_setup else support_bonus
+    cs_weekly_bonus = weekly_bear_bonus if is_bearish_setup else weekly_bull_bonus
+    cs_hmm_bonus = hmm_bear_bonus if is_bearish_setup else hmm_bull_bonus
+    cs_p_shape_bonus = 0.0 if is_bearish_setup else p_shape_bonus
+    cs_fade_bonus = overbought_fade_bonus if is_bearish_setup else oversold_fade_bonus
+    cs_label = "Bearish" if is_bearish_setup else "Bullish"
+    cs_direction_name = "Bear Call Credit Spread" if is_bearish_setup else "Bull Put Credit Spread"
 
     # 1. Call Debit Spread: Bullish Trend or Oversold Dip Bounce (Net Debit)
     cds_score = (bullishness * 0.50) + (max(0.0, 100.0 - iv_rank) * 0.15) + adx_boost + rsi_bull_bonus + bb_upper_bonus + support_bonus + weekly_bull_bonus + rs_bull_bonus + atr_safety_bonus + backtest_edge_bonus + alpha_bonus + vol_compression_bonus + oversold_fade_bonus + ema_bull_confirm + p_shape_bonus - alpha_lag_penalty - earnings_penalty - bm_bull_penalty - ema200_bull_pen - ema20_bull_pen - hmm_bull_disagreement_pen
@@ -220,12 +230,28 @@ def score_all_strategies(
         "Bullish trend with Volatility Expansion favors Jade Lizard zero-upside-risk credit structure.",
     )
 
-    # 4. Credit Spread (Bull Put / Bear Call): Preferred Upfront Credit Collection Strategy (Net Credit, Defined Risk)
-    cs_directional_pen = (bm_bull_penalty + ema200_bull_pen + ema20_bull_pen) if trend_val >= 5.0 else (bm_bear_penalty + ema200_bear_pen + ema20_bear_pen)
-    cs_score = (directional * 0.85) + (iv_premium * 0.40) + adx_boost + rsi_bull_bonus + max(support_bonus, resistance_bonus) + max(weekly_bull_bonus, weekly_bear_bonus) + backtest_edge_bonus + max(overbought_fade_bonus, oversold_fade_bonus) + max(hmm_bull_bonus, hmm_bear_bonus) + credit_preference_bonus + credit_structure_bonus + p_shape_bonus - earnings_penalty - cs_directional_pen
+    # 4. Credit Spread (Bull Put / Bear Call): Symmetric Defined-Risk Directional Credit Strategy
+    cs_directional_pen = (bm_bear_penalty + ema200_bear_pen + ema20_bear_pen + bb_upper_uptrend_penalty * 0.0) if is_bearish_setup else (bm_bull_penalty + ema200_bull_pen + ema20_bull_pen)
+    cs_score = (
+        (directional * 0.90)
+        + (iv_premium * 0.45)
+        + adx_boost
+        + cs_rsi_bonus
+        + cs_sr_bonus
+        + cs_weekly_bonus
+        + backtest_edge_bonus
+        + cs_fade_bonus
+        + cs_hmm_bonus
+        + credit_preference_bonus
+        + credit_structure_bonus
+        + theta_harvest_bonus
+        + cs_p_shape_bonus
+        - earnings_penalty
+        - cs_directional_pen
+    )
     raw_scores[StrategyType.CREDIT_SPREAD] = (
-        (cs_score / 1.55) * confidence_mult,
-        "Directional trend with high-probability upfront credit collection and positive theta decay edge favors Credit Spread (Bull Put / Bear Call).",
+        (cs_score / 1.25) * confidence_mult,
+        f"{cs_label} directional trend with defined-risk upfront credit collection and positive theta decay edge favors {cs_direction_name}.",
     )
 
     # 5. Naked Put: Bullish & High IV Rank / Oversold Dip Bounce (Net Credit, Unhedged)
@@ -236,12 +262,11 @@ def score_all_strategies(
     )
 
     range_confidence_mult = max(0.90, confidence_mult) if (analysis.regime == MarketRegime.NEUTRAL or 4.0 <= trend_val <= 6.5) else confidence_mult
-    vix_panic_boost = 35.0 if confluence.is_vix_spiking else 0.0
 
-    # 6. Iron Condor: Neutral / Range-Bound Theta Harvesting Strategy (Net Credit, Defined Risk)
-    ic_score = (neutrality * 0.85) + (iv_premium * 0.35) + neutral_adx_bonus + bb_center_bonus + range_bonus + max_pain_bonus + backtest_edge_bonus + theta_harvest_bonus + credit_preference_bonus + credit_structure_bonus + vix_panic_boost - earnings_penalty
+    # 6. Iron Condor: Neutral / Range-Bound Theta Harvesting Strategy (NO forced VIX-panic boost)
+    ic_score = (neutrality * 0.85) + (iv_premium * 0.35) + neutral_adx_bonus + bb_center_bonus + range_bonus + max_pain_bonus + backtest_edge_bonus + theta_harvest_bonus + credit_preference_bonus + credit_structure_bonus - earnings_penalty
     raw_scores[StrategyType.IRON_CONDOR] = (
-        (ic_score / 1.20) * range_confidence_mult,
+        (ic_score / 1.30) * range_confidence_mult,
         "Range-bound trend with elevated IV favors Iron Condor upfront premium collection and theta harvesting.",
     )
 
@@ -281,9 +306,9 @@ def score_all_strategies(
     )
 
     # 9. Iron Butterfly: Neutral & High IV (IV Rank >= 50)
-    ib_score = (neutrality * 0.70) + (iv_premium * 0.20) + neutral_adx_bonus + bb_center_bonus + range_bonus + max_pain_bonus + backtest_edge_bonus + vix_panic_boost - earnings_penalty
+    ib_score = (neutrality * 0.70) + (iv_premium * 0.20) + neutral_adx_bonus + bb_center_bonus + range_bonus + max_pain_bonus + backtest_edge_bonus - earnings_penalty
     raw_scores[StrategyType.IRON_BUTTERFLY] = (
-        (ib_score / 1.20) * range_confidence_mult,
+        (ib_score / 1.25) * range_confidence_mult,
         "Range-bound trend with elevated IV favors Iron Butterfly straddle selling.",
     )
 
@@ -342,12 +367,11 @@ def score_all_strategies(
     )
 
     # 14. TradeCraft Put: Sell 20-delta OTM Put after stock touches/bounces off 200 SMA
-    # Entry trigger: spot within 1.5×ATR of EMA200 with weekly bull alignment
+    # Entry trigger: requires real last_price within 1.5×ATR of EMA200 (no phantom +40 bonus!)
     _last_price_val = analysis.indicator_values.get("last_price")
     ema200_touch_bonus = 0.0
-    if ema200 is not None and atr is not None and atr > 0:
-        _ref = _last_price_val if _last_price_val is not None else ema200
-        proximity_atr = abs(_ref - ema200) / atr
+    if _last_price_val is not None and ema200 is not None and atr is not None and atr > 0:
+        proximity_atr = abs(_last_price_val - ema200) / atr
         if proximity_atr <= 1.5:  # within 1.5×ATR of EMA200
             ema200_touch_bonus = max(0.0, (1.5 - proximity_atr) / 1.5) * 40.0  # up to 40 pts
     rsi_bounce_bonus = 10.0 if (rsi is not None and 38.0 <= rsi <= 55.0) else 0.0
@@ -383,16 +407,24 @@ def score_all_strategies(
         "Strong bullish momentum favors Protected Future (Long Future + Long OTM Protective Put) for downside capital protection.",
     )
 
-    # 17. NIFTY Mean-Reversion Bull Put Spread (Playbook v1.4 Section 8)
-    # Entry requires: (1) close < lower BB (pct_b < 0); (2) RSI(2) < 10; (3) close > 200 SMA; (4) liquid F&O
+    # 17. NIFTY Mean-Reversion Bull Put Spread (Playbook v1.4 Section 8 — Index Universe Only)
+    playbook_symbols = {"^NSEI", "^NSEBANK", "NIFTY_FIN_SERVICE.NS", "NIFTY", "BANKNIFTY", "FINNIFTY"}
     rsi2 = analysis.indicator_values.get("RSI(2)")
-    sma200_val = analysis.indicator_values.get("SMA200") or ema200
+    sma200_val = analysis.indicator_values.get("SMA200")
+    if sma200_val is None:
+        sma200_val = ema200
+    is_playbook_sym = analysis.symbol.strip().upper() in playbook_symbols
     is_above_sma200 = (last_price is not None and sma200_val is not None and last_price > sma200_val)
     is_below_lower_bb = (pct_b is not None and pct_b < 0.0)
     is_rsi2_crash = (rsi2 is not None and rsi2 < 10.0)
 
-    if not is_above_sma200 and sma200_val is not None:
-        # Playbook Section 8 rule: "Enter only if daily close is above 200-day SMA; below it, stand aside or be defensive."
+    if not is_playbook_sym:
+        nmr_score = 0.0
+        nmr_rationale = "NIFTY Mean-Reversion Strategy applies only to approved Indian index F&O universe."
+    elif sma200_val is None or last_price is None:
+        nmr_score = 0.0
+        nmr_rationale = "NIFTY Mean-Reversion Strategy: Missing last price or 200-day SMA (fail-closed)."
+    elif not is_above_sma200:
         nmr_score = 0.0
         nmr_rationale = (
             "NIFTY Income Playbook v1.4: Daily close is below 200-day SMA — Stand aside or be defensive (bull put spreads prohibited)."
@@ -410,7 +442,7 @@ def score_all_strategies(
             f"above 200-day SMA. Monitoring for lower Bollinger touch and RSI(2) < 10 trigger."
         )
     else:
-        nmr_score = 25.0 if is_above_sma200 else 0.0
+        nmr_score = 25.0
         nmr_rationale = (
             "NIFTY Mean-Reversion Strategy (Playbook v1.4): Primary trend is above 200 SMA, but no extreme oversold dip condition."
         )
@@ -419,8 +451,22 @@ def score_all_strategies(
         nmr_rationale,
     )
 
-    bullish_types = {StrategyType.CALL_DEBIT_SPREAD, StrategyType.CREDIT_SPREAD, StrategyType.JADE_LIZARD, StrategyType.POOR_MANS_COVERED_CALL, StrategyType.NAKED_PUT, StrategyType.COLLAR, StrategyType.TRADECRAFT_PUT, StrategyType.COVERED_FUTURE, StrategyType.PROTECTED_FUTURE, StrategyType.NIFTY_MEAN_REVERSION}
+    bullish_types = {
+        StrategyType.CALL_DEBIT_SPREAD,
+        StrategyType.JADE_LIZARD,
+        StrategyType.POOR_MANS_COVERED_CALL,
+        StrategyType.NAKED_PUT,
+        StrategyType.COLLAR,
+        StrategyType.TRADECRAFT_PUT,
+        StrategyType.COVERED_FUTURE,
+        StrategyType.PROTECTED_FUTURE,
+        StrategyType.NIFTY_MEAN_REVERSION,
+    }
     bearish_types = {StrategyType.PUT_DEBIT_SPREAD, StrategyType.NAKED_CALL}
+    if is_bearish_setup:
+        bearish_types.add(StrategyType.CREDIT_SPREAD)
+    else:
+        bullish_types.add(StrategyType.CREDIT_SPREAD)
 
     results: dict[StrategyType, StrategyFitScore] = {}
     for stype, (score_val, rationale) in raw_scores.items():
@@ -433,10 +479,10 @@ def score_all_strategies(
             )
             continue
 
-        # Multi-timeframe trend alignment penalty (if not aligned with weekly trend)
-        if stype in bullish_types and not weekly_bullish:
+        # Multi-timeframe trend alignment penalty only when weekly trend actively conflicts
+        if stype in bullish_types and weekly_bearish:
             score_val *= 0.85
-        elif stype in bearish_types and not weekly_bearish:
+        elif stype in bearish_types and weekly_bullish:
             score_val *= 0.85
 
         final_score = round(min(99.9, max(0.0, score_val)), 1)
@@ -476,24 +522,20 @@ def select_strategy(
     )
 
     if confluence.is_vix_spiking:
-        ic_fit = all_scores.get(StrategyType.IRON_CONDOR)
-        ib_fit = all_scores.get(StrategyType.IRON_BUTTERFLY)
-        best_neutral = ic_fit if (ic_fit and ib_fit and ic_fit.score >= ib_fit.score) else (ic_fit or ib_fit)
-        if best_neutral and best_neutral.score >= 40.0:
-            return StrategyRecommendation(
-                strategy=best_neutral.strategy,
-                actionable=True,
-                rationale=f"VIX Spiking / Volatility Expansion Panic detected (VIX > 28 or 20D change >= +20%). Mandated NEUTRAL {best_neutral.strategy.value.replace('_', ' ').title()} strategy ({best_neutral.score}% fit).",
-                limitations=(
-                    "Disqualified directional debit spreads due to extreme market volatility expansion.",
-                    "This is an advisory signal, not an execution instruction.",
-                ),
-                fit_scores=fit_map,
-            )
+        # Capital preservation default during active VIX panic spikes.
+        # Do NOT force short-gamma Iron Condors while volatility is actively expanding.
         return StrategyRecommendation(
             strategy=StrategyType.NO_TRADE,
             actionable=False,
-            rationale="VIX Spiking / Volatility Expansion Panic detected (VIX > 28 or 20D VIX change >= +20%). Mandated CASH HOLDING (No Trade) due to high market volatility risk.",
+            rationale=(
+                "VIX Spiking / Volatility Expansion Panic detected (VIX > 28 or 20D VIX change >= +20%). "
+                "Mandated CASH HOLDING (No Trade) for capital preservation until volatility stabilizes."
+            ),
+            limitations=(
+                "Disqualified directional debit spreads and unhedged short-vol structures during VIX spike.",
+                "Short-gamma Iron Condors are not forced during active panic expansion.",
+                "This is an advisory signal, not an execution instruction.",
+            ),
             fit_scores=fit_map,
         )
 
@@ -518,7 +560,16 @@ def select_strategy(
     # Mean Reversion Wait Guardrail: Delay entry if momentum is overextended
     rsi = analysis.indicator_values.get("RSI(14)")
     synth_pcr = analysis.indicator_values.get("Synthetic PCR")
-    bullish_types = {StrategyType.CALL_DEBIT_SPREAD, StrategyType.CREDIT_SPREAD, StrategyType.JADE_LIZARD, StrategyType.POOR_MANS_COVERED_CALL, StrategyType.NAKED_PUT, StrategyType.COLLAR, StrategyType.TRADECRAFT_PUT}
+    bullish_types = {
+        StrategyType.CALL_DEBIT_SPREAD,
+        StrategyType.JADE_LIZARD,
+        StrategyType.POOR_MANS_COVERED_CALL,
+        StrategyType.NAKED_PUT,
+        StrategyType.COLLAR,
+        StrategyType.TRADECRAFT_PUT,
+        StrategyType.COVERED_FUTURE,
+        StrategyType.PROTECTED_FUTURE,
+    }
     bearish_types = {StrategyType.PUT_DEBIT_SPREAD, StrategyType.NAKED_CALL}
 
     pcr_str = f" [Synthetic PCR: {synth_pcr:.2f}]" if synth_pcr is not None else ""

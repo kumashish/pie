@@ -163,33 +163,37 @@ BUTTERFLY_HIERARCHY = [
 
 
 def classify_iv_regime(vix: float = 15.0, iv_rank: float = 50.0) -> IVRegimeAnalysis:
-    """Classify current market volatility regime per Playbook Section 2."""
-    if vix < 12.0 or iv_rank < 20.0:
-        regime = IVRegime.VERY_LOW
-        strategies = ["Broken-Wing Butterfly (45 DTE 25-30 Delta Credit)", "Calendars", "Diagonals"]
-        guidance = (
-            "Very low IV: options are cheap. Favor Tier 1 Broken-Wing Butterfly (45 DTE, 25-30 Delta body, net credit) "
-            "for defined-risk asymmetric payout, or long vega structures (calendars/diagonals)."
-        )
-    elif vix < 15.0 or iv_rank < 40.0:
+    """Classify current market volatility regime conservatively per Playbook Section 2.
+
+    Uses the *higher* risk tier implied by VIX or IV Rank so elevated VIX is never
+    masked by a low IV Rank (e.g., VIX=26, IVR=15 -> HIGH_UNSTABLE, never VERY_LOW).
+    """
+    if vix > 25.0 or iv_rank > 80.0:
+        regime = IVRegime.HIGH_UNSTABLE
+        strategies = ["Smaller Defined-Risk Spreads", "Deep-OTM Tail Hedging", "Capital Preservation"]
+        guidance = "High/Unstable IV: market panic / tail risk elevated. Reduce sizing to <50% normal, enforce strict wings."
+    elif vix >= 20.0 or iv_rank >= 60.0:
+        regime = IVRegime.ELEVATED
+        strategies = ["Defined-Risk Iron Condors", "Defined-Risk Credit Spreads"]
+        guidance = "Elevated IV: rich option premiums. Use strictly defined-risk condors and spreads; widen wings."
+    elif vix >= 15.0 or iv_rank >= 40.0:
+        regime = IVRegime.NORMAL
+        strategies = ["Credit Spreads", "Covered Calls", "Bull Put Spreads"]
+        guidance = "Normal IV: optimal environment for systematic defined-risk credit spreads and covered calls with 30-45 DTE."
+    elif vix >= 12.0 or iv_rank >= 20.0:
         regime = IVRegime.LOW
         strategies = ["Broken-Wing Butterfly (60 DTE 25-30 Delta Credit)", "Risk-Defined Iron Butterflies", "Calendars"]
         guidance = (
             "Low IV: favor Tier 2 Broken-Wing Butterfly (60 DTE, 25-30 Delta body, credit) or tight risk-defined iron butterflies; "
             "avoid wide unhedged premium selling."
         )
-    elif vix < 20.0 or iv_rank < 60.0:
-        regime = IVRegime.NORMAL
-        strategies = ["Credit Spreads", "Covered Calls", "Bull Put Spreads"]
-        guidance = "Normal IV: optimal environment for systematic defined-risk credit spreads and covered calls with 30-45 DTE."
-    elif vix <= 25.0 or iv_rank <= 80.0:
-        regime = IVRegime.ELEVATED
-        strategies = ["Defined-Risk Iron Condors", "Defined-Risk Credit Spreads"]
-        guidance = "Elevated IV: rich option premiums. Use strictly defined-risk condors and spreads; widen wings."
     else:
-        regime = IVRegime.HIGH_UNSTABLE
-        strategies = ["Smaller Defined-Risk Spreads", "Deep-OTM Tail Hedging", "Capital Preservation"]
-        guidance = "High/Unstable IV: market panic / tail risk elevated. Reduce sizing to <50% normal, enforce strict wings."
+        regime = IVRegime.VERY_LOW
+        strategies = ["Broken-Wing Butterfly (45 DTE 25-30 Delta Credit)", "Calendars", "Diagonals"]
+        guidance = (
+            "Very low IV: options are cheap. Favor Tier 1 Broken-Wing Butterfly (45 DTE, 25-30 Delta body, net credit) "
+            "for defined-risk asymmetric payout, or long vega structures (calendars/diagonals)."
+        )
 
     return IVRegimeAnalysis(
         regime=regime,
@@ -280,7 +284,11 @@ def evaluate_nifty_mean_reversion(
     if not is_approved_universe:
         status = PlaybookSignalStatus.INELIGIBLE
         rationale = f"{symbol} is not part of the approved Playbook F&O Index Universe (NIFTY/BANKNIFTY/FINNIFTY)."
-    elif not close_above_sma200 and sma200_val is not None:
+    elif sma200_val is None:
+        status = PlaybookSignalStatus.STAND_ASIDE
+        rationale = "200-day SMA is unavailable — standing aside (fail-closed)."
+        warnings.append("200-day SMA unavailable; cannot verify primary trend guardrail.")
+    elif not close_above_sma200:
         status = PlaybookSignalStatus.STAND_ASIDE
         rationale = (
             f"Daily close ({last_price:,.2f}) is below 200-day SMA ({sma200_val:,.2f}). "
@@ -289,16 +297,20 @@ def evaluate_nifty_mean_reversion(
         warnings.append("Macro structural downtrend: 200 SMA breached. Long put spreads prohibited.")
     elif close_below_lower_bb and rsi2_below_10 and close_above_sma200 and adequate_liquidity and risk_limits_passed:
         status = PlaybookSignalStatus.TRIGGERED
+        lower_bb_txt = f"{lower_bb:,.2f}" if lower_bb is not None else "N/A"
+        rsi2_txt = f"{rsi2_val:.1f}" if rsi2_val is not None else "N/A"
         rationale = (
             f"⚡ NIFTY MEAN-REVERSION BUY TRIGGER: Daily close ({last_price:,.2f}) penetrated lower Bollinger Band "
-            f"({lower_bb:,.2f}) with extreme oversold RSI(2)={rsi2_val:.1f} (< 10) while holding firmly above 200-day SMA "
+            f"({lower_bb_txt}) with extreme oversold RSI(2)={rsi2_txt} (< 10) while holding firmly above 200-day SMA "
             f"({sma200_val:,.2f}). Systematic entry for Monthly Defined-Risk Bull Put Spread qualified."
         )
     elif close_above_sma200 and ((rsi2_val is not None and rsi2_val < 25.0) or (pct_b is not None and pct_b < 0.20)):
         status = PlaybookSignalStatus.WATCHLIST
+        rsi2_txt = f"{rsi2_val:.1f}" if rsi2_val is not None else "N/A"
+        pct_b_txt = f"{pct_b:.2f}" if pct_b is not None else "N/A"
         rationale = (
-            f"Dip Watchlist: Index is pulling back within primary uptrend (RSI(2)={rsi2_val if rsi2_val else 'N/A'}, "
-            f"%B={pct_b if pct_b else 'N/A'}). Close remains above 200-day SMA ({sma200_val:,.2f}). "
+            f"Dip Watchlist: Index is pulling back within primary uptrend (RSI(2)={rsi2_txt}, "
+            f"%B={pct_b_txt}). Close remains above 200-day SMA ({sma200_val:,.2f}). "
             "Monitoring for full Bollinger touch and RSI(2) < 10 trigger."
         )
     else:
@@ -364,16 +376,23 @@ def format_playbook_signal_markdown(signal: PlaybookMeanReversionSignal, iv_anal
     status_str = status_icons.get(signal.status, str(signal.status))
 
     ath_info = f" | **52W High**: `{signal.high_52w:,.2f}` (`{signal.dist_52w_pct:+.1f}%`)" if signal.high_52w else ""
+    sma200_txt = f"`{signal.sma200:,.2f}`" if signal.sma200 is not None else "`N/A`"
+    lower_bb_txt = f"`{signal.lower_bb:,.2f}`" if signal.lower_bb is not None else "`N/A`"
+    pct_b_txt = f"`{signal.pct_b:.2f}`" if signal.pct_b is not None else "`N/A`"
+    rsi2_txt = f"`{signal.rsi2:.1f}`" if signal.rsi2 is not None else "`N/A`"
+    target_txt = f"`~{signal.target_exit_price:,.2f}`" if signal.target_exit_price is not None else "`N/A`"
+    stop_txt = f"`<= {signal.stop_loss_spot_price:,.2f}`" if signal.stop_loss_spot_price is not None else "`N/A`"
+
     lines = [
-        f"### 🛡️ NIFTY Income Portfolio Playbook v1.4 — Mean-Reversion Signal",
+        "### 🛡️ NIFTY Income Portfolio Playbook v1.4 — Mean-Reversion Signal",
         f"- **Instrument**: `{signal.symbol}` | **Last Close**: `{signal.close_price:,.2f}`{ath_info}",
         f"- **Signal Status**: {status_str}",
         "",
         "| Rule / Filter | Indicator Reading | Threshold Requirement | Condition Met? |",
         "| :--- | :--- | :--- | :---: |",
-        f"| **1. 200-Day SMA Trend Guardrail** | `{signal.sma200:,.2f}` | Daily Close > 200 SMA | {'✅ Pass' if signal.close_above_sma200 else '❌ Fail (Defensive)'} |",
-        f"| **2. Lower Bollinger Band Stretch** | `{signal.lower_bb:,.2f}` (pct_b: `{signal.pct_b:.2f}` if signal.pct_b is not None else 'N/A') | Daily Close < Lower BB (20, 2σ) | {'✅ Pass' if signal.close_below_lower_bb else '❌ No'} |",
-        f"| **3. Ultra-Short RSI(2) Crash Filter** | `{signal.rsi2:.1f}` if signal.rsi2 is not None else 'N/A' | RSI(2) < 10.0 | {'✅ Pass' if signal.rsi2_below_10 else '❌ No'} |",
+        f"| **1. 200-Day SMA Trend Guardrail** | {sma200_txt} | Daily Close > 200 SMA | {'✅ Pass' if signal.close_above_sma200 else '❌ Fail (Defensive)'} |",
+        f"| **2. Lower Bollinger Band Stretch** | {lower_bb_txt} (pct_b: {pct_b_txt}) | Daily Close < Lower BB (20, 2σ) | {'✅ Pass' if signal.close_below_lower_bb else '❌ No'} |",
+        f"| **3. Ultra-Short RSI(2) Crash Filter** | {rsi2_txt} | RSI(2) < 10.0 | {'✅ Pass' if signal.rsi2_below_10 else '❌ No'} |",
         f"| **4. Liquidity & Contract Specs** | Index F&O Universe | Approved Liquid Index F&O | {'✅ Pass' if signal.adequate_liquidity else '❌ Fail'} |",
         f"| **5. Defined-Risk & Limits Pass** | 1:1 Protective Put Wing | Zero Naked Short Puts | {'✅ Pass' if signal.risk_limits_pass else '❌ Fail'} |",
         "",
@@ -395,8 +414,8 @@ def format_playbook_signal_markdown(signal: PlaybookMeanReversionSignal, iv_anal
             f"- **Structure**: `{signal.suggested_structure}`",
             f"- **Target Expiry**: `{signal.target_dte_range}`",
             f"- **Short Delta**: `{signal.target_short_delta}`",
-            f"- **Mean-Reversion Target Exit**: Daily close touches 20-day SMA (`~{signal.target_exit_price:,.2f}`)",
-            f"- **Spot Stop-Loss Boundary**: Spot closes > 1.5 ATR(14) below entry-day low (`<= {signal.stop_loss_spot_price:,.2f}`)",
+            f"- **Mean-Reversion Target Exit**: Daily close touches 20-day SMA ({target_txt})",
+            f"- **Spot Stop-Loss Boundary**: Spot closes > 1.5 ATR(14) below entry-day low ({stop_txt})",
             "- **Exit Rules**:",
             *[f"  - {rule}" for rule in signal.exit_rules],
         ])

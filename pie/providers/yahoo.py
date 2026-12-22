@@ -135,5 +135,4 @@ class YahooFinanceProvider(MarketDataProvider):
         )
         return data.with_columns(
             pl.from_epoch(pl.col("timestamp").cast(pl.Int64), time_unit="s").alias("timestamp"),
-            pl.col("volume").fill_null(0).alias("volume"),
         ).drop_nulls(subset=["open", "high", "low", "close"])

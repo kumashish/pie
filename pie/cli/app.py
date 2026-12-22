@@ -19,7 +19,7 @@ from pie.market.backtest.engine import TrendBacktester
 from pie.market.indicators.engine import IndicatorEngine
 from pie.market.indicators.multi_timeframe_sma import MultiTimeframeSMA200Analyzer
 from pie.market.strategy import StrategyRecommendation, select_strategy
-from pie.market.trade_estimate import EstimatedTrade, estimate_trade
+from pie.market.trade_estimate import EstimatedTrade, TradeLeg, estimate_trade
 from pie.market.trend.engine import TrendEngine
 from pie.market_data.csv_loader import load_cached_market_data, load_ohlcv_csv, save_market_data
 from pie.market_data.exceptions import MarketDataError
@@ -178,16 +178,20 @@ def analyze_market(
     ).analyze(snapshot, results, data)
     vix, vix_source = _fetch_vix(symbol)
     iv_rank = _calculate_iv_rank(data, vix)
-    recommendation = select_strategy(trend, iv_rank=iv_rank)
-    _atr_key   = next((k for k in results if "ATR" in k.upper()), None)
+    recommendation = select_strategy(trend, iv_rank=iv_rank, vix=vix)
+    _atr_key = next((k for k in results if "ATR" in k.upper()), None)
     _ema20_key = next((k for k in results if k.upper() in ("EMA20", "EMA(20)")), None)
     _ema50_key = next((k for k in results if k.upper() in ("EMA50", "EMA(50)")), None)
-    _atr14_val  = float(results[_atr_key].value)  if _atr_key  and results[_atr_key].value  else None
-    _ema20_val  = float(results[_ema20_key].value) if _ema20_key and results[_ema20_key].value else None
-    _ema50_val  = float(results[_ema50_key].value) if _ema50_key and results[_ema50_key].value else None
+    _atr14_raw = results[_atr_key].value if _atr_key else None
+    _ema20_raw = results[_ema20_key].value if _ema20_key else None
+    _ema50_raw = results[_ema50_key].value if _ema50_key else None
+    _atr14_val = float(_atr14_raw) if _atr14_raw is not None else None
+    _ema20_val = float(_ema20_raw) if _ema20_raw is not None else None
+    _ema50_val = float(_ema50_raw) if _ema50_raw is not None else None
     estimated_trade = estimate_trade(
         symbol, float(snapshot.last_price), vix, recommendation, vix_source,
         atr14=_atr14_val, ema20=_ema20_val, ema50=_ema50_val,
+        trend_score=trend.trend_score.value,
     )
     mtf_sma200 = None
     if mtf:
@@ -233,6 +237,7 @@ def analyze_market(
             previous_strategy=prev_strategy,
             estimated_trade=estimated_trade,
             current_time=generated_at,
+            ema20=_ema20_val,
         )
 
     if should_exit:

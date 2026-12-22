@@ -35,6 +35,9 @@ class TrendWeights(ConfigModel):
     rsi: float = Field(default=10.0, ge=0.0)
     atr: float = Field(default=5.0, ge=0.0)
     structure: float = Field(default=5.0, ge=0.0)
+    volume: float = Field(default=0.0, ge=0.0)
+    relative_strength: float = Field(default=0.0, ge=0.0)
+    bb_exhaustion: float = Field(default=0.0, ge=0.0)
 
     def as_mapping(self) -> dict[str, float]:
         """Return the weights in the form consumed by the trend engine."""
@@ -46,7 +49,26 @@ class TrendWeights(ConfigModel):
             "rsi": self.rsi,
             "atr": self.atr,
             "structure": self.structure,
+            "volume": self.volume,
+            "relative_strength": self.relative_strength,
+            "bb_exhaustion": self.bb_exhaustion,
         }
+
+    @classmethod
+    def unified_11_rule(cls) -> "TrendWeights":
+        """Canonical 11-rule weight preset matching the web engine (sums to 100.0)."""
+        return cls(
+            ema200=20.0,
+            ema_cross=15.0,
+            ema_stack=15.0,
+            rsi=10.0,
+            adx=10.0,
+            volume=7.5,
+            relative_strength=7.5,
+            atr=5.0,
+            structure=5.0,
+            bb_exhaustion=5.0,
+        )
 
 
 class TrendConfig(ConfigModel):

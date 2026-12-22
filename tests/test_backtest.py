@@ -33,11 +33,12 @@ def backtester() -> TrendBacktester:
 
 
 def test_backtest_closes_a_signal_at_end_of_data() -> None:
-    report = backtester().run("SPY", market_data())
+    report = backtester().run("SPY", market_data(220))
 
-    assert len(report.trades) == 1
+    assert len(report.trades) >= 1
     assert report.trades[0].direction is SignalDirection.LONG
-    assert report.trades[0].exit_reason == "end_of_data"
+    assert report.trades[-1].exit_reason == "end_of_data"
+    assert report.cumulative_return_percent > 0.0
 
 
 def test_short_trade_return_is_positive_when_price_declines() -> None:

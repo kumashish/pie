@@ -135,11 +135,16 @@ def analyze_symbol(symbol: str, *, include_mtf_sma: bool = True) -> dict[str, An
         history = cached_data
         used_cached_daily = True
     
-    # 2. Fetch VIX data
+    # 2. Fetch VIX data (track truthful provenance)
     annualized_vix = fallback_vix
+    vix_source = "fallback assumption"
     try:
         vix_df = provider.fetch_history(vix_symbol, period="5d", interval="1d")
-        annualized_vix = float(vix_df["close"][-1])
+        if vix_df.height > 0 and "close" in vix_df.columns:
+            vix_val = vix_df["close"][-1]
+            if vix_val is not None and float(vix_val) > 0.0:
+                annualized_vix = float(vix_val)
+                vix_source = f"live {vix_symbol}"
     except Exception:
         pass
 
@@ -174,39 +179,57 @@ def analyze_symbol(symbol: str, *, include_mtf_sma: bool = True) -> dict[str, An
     trend_analysis.indicator_values["HMM_BEAR_PROB"] = hmm_probs["hmm_bear_prob"]
     trend_analysis.indicator_values["HMM_NEUTRAL_PROB"] = hmm_probs["hmm_neutral_prob"]
 
-    # Fetch news headlines for Earnings Event Risk Guardrail
+    # Fetch news headlines once for both Earnings Event Risk Guardrail & response payload
+    news_articles: tuple[Any, ...] = ()
     try:
-        articles = StockNewsProvider.fetch_news(sym_upper)
-        headlines_combined = " ".join([a.title for a in articles])
+        news_articles = StockNewsProvider.fetch_news(sym_upper)
+        headlines_combined = " ".join([a.title for a in news_articles])
         trend_analysis.indicator_values["news_headlines"] = headlines_combined
     except Exception:
         trend_analysis.indicator_values["news_headlines"] = ""
 
-    # 5. Select strategy & estimate option trade structure
-    recommendation = select_strategy(trend_analysis, iv_rank=min(100.0, max(0.0, ((annualized_vix - 12.0) / 18.0) * 100.0)))
-    # Extract ATR14 / EMA20 / EMA50 for cash swing stop/target computation
-    _atr_key  = next((k for k in indicators if "ATR" in k.upper()), None)
+    # 5. Select strategy & estimate option trade structure (pass VIX to confluence matrix)
+    iv_rank_val = min(100.0, max(0.0, ((annualized_vix - 12.0) / 18.0) * 100.0))
+    recommendation = select_strategy(
+        trend_analysis,
+        iv_rank=iv_rank_val,
+        vix=annualized_vix,
+    )
+    # Extract ATR14 / EMA20 / EMA50 / RSI14 / BB%B for trade estimation
+    _atr_key = next((k for k in indicators if "ATR" in k.upper()), None)
     _ema20_key = next((k for k in indicators if k.upper() in ("EMA20", "EMA(20)")), None)
     _ema50_key = next((k for k in indicators if k.upper() in ("EMA50", "EMA(50)")), None)
-    _atr14_val  = float(indicators[_atr_key].value)  if _atr_key  and indicators[_atr_key].value  else None
-    _ema20_val  = float(indicators[_ema20_key].value) if _ema20_key and indicators[_ema20_key].value else None
-    _ema50_val  = float(indicators[_ema50_key].value) if _ema50_key and indicators[_ema50_key].value else None
+    _rsi_key = next((k for k in indicators if k.upper() == "RSI(14)"), None)
+    _bb_key = next((k for k in indicators if "BB(" in k.upper()), None)
+    _atr14_val = float(indicators[_atr_key].value) if _atr_key and indicators[_atr_key].value is not None else None
+    _ema20_val = float(indicators[_ema20_key].value) if _ema20_key and indicators[_ema20_key].value is not None else None
+    _ema50_val = float(indicators[_ema50_key].value) if _ema50_key and indicators[_ema50_key].value is not None else None
+    _rsi14_val = float(indicators[_rsi_key].value) if _rsi_key and indicators[_rsi_key].value is not None else None
+    _pct_b_val = float(indicators[_bb_key].value) if _bb_key and indicators[_bb_key].value is not None else None
 
     trade_est = estimate_trade(
         symbol=sym_upper,
         spot_price=float(snapshot.last_price),
         annualized_vix=annualized_vix,
         recommendation=recommendation,
-        vix_source="live",
+        vix_source=vix_source,
         atr14=_atr14_val,
         ema20=_ema20_val,
         ema50=_ema50_val,
         trend_score=trend_analysis.trend_score.value,
+        rsi=_rsi14_val,
+        pct_b=_pct_b_val,
+    )
+
+    from pie.risk.policy import evaluate_trade_risk
+    risk_check = evaluate_trade_risk(
+        sym_upper,
+        trade_est,
+        vix=annualized_vix,
     )
 
     # 6. Evaluate Playbook v1.4 NIFTY Mean-Reversion Signal & IV Regime
     from pie.market.nifty_income import evaluate_nifty_mean_reversion, classify_iv_regime
-    iv_rank_val = min(100.0, max(0.0, ((annualized_vix - 12.0) / 18.0) * 100.0))
     iv_analysis = classify_iv_regime(vix=annualized_vix, iv_rank=iv_rank_val)
 
     day_low_val = None
@@ -342,6 +365,16 @@ def analyze_symbol(symbol: str, *, include_mtf_sma: bool = True) -> dict[str, An
         "confidence_grade": "A+" if trend_analysis.trend_score.value >= 9.5 else ("A" if trend_analysis.trend_score.value >= 8.0 else ("B" if trend_analysis.trend_score.value >= 6.0 else "C")),
         "confidence_percentage": round(trend_analysis.trend_score.value * 10.0, 1),
         "vix": round(annualized_vix, 2),
+        "vix_source": vix_source,
+        "data_source": "cache" if used_cached_daily else "live",
+        "risk_gate": {
+            "approved": risk_check.approved,
+            "book": risk_check.book.value,
+            "volatility_tier": risk_check.volatility_tier,
+            "max_allowed_trade_loss_pct": risk_check.max_allowed_trade_loss_pct,
+            "breaches": list(risk_check.breaches),
+            "warnings": list(risk_check.warnings),
+        },
         "strategy_type": recommendation.strategy.value,
         "strategy_display": recommendation.strategy.value.replace("_", " ").title(),
         "trade_profile": get_trade_profile(recommendation.strategy.value),
@@ -354,19 +387,23 @@ def analyze_symbol(symbol: str, *, include_mtf_sma: bool = True) -> dict[str, An
         ),
         "estimated_trade": {
             "legs": legs_data,
-            "max_gain": "Defined Risk / Reward",
-            "max_loss": "Defined Risk Limit",
-            "roc_percentage": getattr(trade_est, "roc_percentage", 150.0),
-            "margin_required": getattr(trade_est, "margin_required", 0.0),
-            "stop_loss_price": getattr(trade_est, "stop_loss_price", None),
-            "take_profit_price": getattr(trade_est, "take_profit_price", None),
-            "net_delta": getattr(trade_est, "net_delta", 0.0),
-            "net_theta": getattr(trade_est, "net_theta", 0.0),
-            "probability_of_profit": getattr(trade_est, "probability_of_profit", 68.0),
-            "var_95": getattr(trade_est, "var_95", 0.0),
-            "vol_skew_25d": getattr(trade_est, "vol_skew_25d", 0.0),
-            "backtest_sharpe": getattr(trade_est, "backtest_sharpe", 1.85),
-            "payoff_points": getattr(trade_est, "payoff_points", ()),
+            "max_gain": "Unlimited" if (trade_est.strategy == StrategyType.CASH_SWING_LONG) else "Defined Risk / Reward",
+            "max_loss": "Unlimited" if trade_est.has_unlimited_loss else "Defined Risk Limit",
+            "roc_percentage": trade_est.roc_percentage,
+            "margin_required": trade_est.margin_required,
+            "stop_loss_price": trade_est.stop_loss_price,
+            "take_profit_price": trade_est.take_profit_price,
+            "net_delta": trade_est.net_delta,
+            "net_gamma": trade_est.net_gamma,
+            "net_theta": trade_est.net_theta,
+            "net_vega": trade_est.net_vega,
+            "net_premium": trade_est.net_premium,
+            "probability_of_profit": trade_est.probability_of_profit,
+            "var_95": trade_est.var_95,
+            "cvar_95": trade_est.cvar_95,
+            "vol_skew_25d": trade_est.vol_skew_25d,
+            "backtest_sharpe": trade_est.backtest_sharpe,
+            "payoff_points": trade_est.payoff_points,
             "kelly_sizing": {
                 "win_probability": trade_est.kelly_sizing.win_probability,
                 "payout_ratio": trade_est.kelly_sizing.payout_ratio,
@@ -434,7 +471,7 @@ def analyze_symbol(symbol: str, *, include_mtf_sma: bool = True) -> dict[str, An
                 "published_at": item.published_at,
                 "sentiment": item.sentiment,
             }
-            for item in StockNewsProvider.fetch_news(sym_upper)
+            for item in news_articles
         ],
         "playbook_mean_reversion": {
             "status": playbook_signal.status.value,
@@ -523,7 +560,10 @@ class OptionIntelligenceHandler(BaseHTTPRequestHandler):
         if not relative_path:
             relative_path = "index.html"
 
-        file_path = self.web_dir / relative_path
+        file_path = (self.web_dir / relative_path).resolve()
+        if not file_path.is_relative_to(self.web_dir.resolve()):
+            self._send_json({"error": "Forbidden"}, status=403)
+            return
         if file_path.exists() and file_path.is_file():
             self._send_file(file_path)
         else:
@@ -566,9 +606,9 @@ class ThreadedHTTPServer(ThreadingMixIn, HTTPServer):
     daemon_threads = True
 
 
-def start_web_server(port: int = 8090) -> None:
-    """Launch the option intelligence web server."""
-    server_address = ("", port)
+def start_web_server(port: int = 8090, host: str = "127.0.0.1") -> None:
+    """Launch the option intelligence web server (defaults to localhost)."""
+    server_address = (host, port)
     httpd = ThreadedHTTPServer(server_address, OptionIntelligenceHandler)
-    print(f"Starting Portfolio Intelligence Web Engine at http://localhost:{port}")
+    print(f"Starting Portfolio Intelligence Web Engine at http://{host}:{port}")
     httpd.serve_forever()

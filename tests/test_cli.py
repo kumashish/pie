@@ -31,8 +31,30 @@ def test_analyze_market_command_renders_indicators(
         "fetch_history",
         lambda _self, _symbol, *, period, interval: data,
     )
+    monkeypatch.setattr(cli_app, "save_market_data", lambda _symbol, df: df)
+    monkeypatch.setattr(cli_app, "upsert_snapshot_entry", lambda _path, _row: None)
 
-    result = runner.invoke(cli_app.app, ["analyze-market", "SPY", "--output-dir", str(tmp_path)])
+    class _NoOpState:
+        def load_state(self, _symbol: str) -> None:
+            return None
+
+        def update_state(self, *, symbol: str, strategy: str, regime: str) -> tuple[object, str]:
+            class _S:
+                trend_started_at = datetime(2026, 1, 1)
+            return _S(), "NEW"
+
+    monkeypatch.setattr(cli_app, "SignalStateManager", _NoOpState)
+
+    class _NoOpNotifier:
+        def dispatch_high_conviction_alert(self, _row: object) -> dict[str, bool]:
+            return {"telegram": False, "slack": False, "discord": False}
+
+        def queue_high_conviction_alert(self, _row: object, **_kw: object) -> bool:
+            return False
+
+    monkeypatch.setattr(cli_app, "NotificationDispatcher", _NoOpNotifier)
+
+    result = runner.invoke(cli_app.app, ["analyze-market", "SPY", "--output-dir", str(tmp_path), "--no-mtf"])
 
     assert result.exit_code == 0
     assert "Market Snapshot: SPY" in result.output

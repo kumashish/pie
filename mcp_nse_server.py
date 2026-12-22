@@ -6,8 +6,10 @@ from NSE India for high-accuracy liquidity and bid-ask spread verification.
 
 import json
 import logging
+import re
+import urllib.parse
 import urllib.request
-from typing import Dict, Any, Optional
+from typing import Optional
 
 from mcp.server.fastmcp import FastMCP
 
@@ -30,6 +32,16 @@ HEADERS = {
 
 BASE_URL = "https://www.nseindia.com"
 INDICES = {"NIFTY", "BANKNIFTY", "FINNIFTY", "MIDCPNIFTY"}
+INDEX_ALIASES = {
+    "NSEI": "NIFTY",
+    "NIFTY50": "NIFTY",
+    "NIFTY 50": "NIFTY",
+    "NSEBANK": "BANKNIFTY",
+    "NIFTY_FIN_SERVICE": "FINNIFTY",
+    "NIFTYFINSERVICE": "FINNIFTY",
+    "NSEMDCP50": "MIDCPNIFTY",
+}
+_VALID_SYMBOL_RE = re.compile(r"^[A-Z0-9&_-]{1,30}$")
 
 
 def _get_nse_session_cookies() -> Optional[str]:
@@ -37,15 +49,24 @@ def _get_nse_session_cookies() -> Optional[str]:
     try:
         req = urllib.request.Request(BASE_URL, headers=HEADERS)
         with urllib.request.urlopen(req, timeout=5) as resp:
-            return resp.headers.get("Set-Cookie")
+            raw_cookies = resp.headers.get_all("Set-Cookie") or []
+            if not raw_cookies:
+                return None
+            return "; ".join(c.split(";", 1)[0].strip() for c in raw_cookies if c)
     except Exception as e:
         logger.warning(f"Failed to fetch NSE session cookies: {e}")
         return None
 
 
 def _clean_symbol(symbol: str) -> str:
-    """Sanitizes ticker symbols (removes .NS suffix, carets, and extra whitespace)."""
-    return symbol.replace(".NS", "").replace("^", "").strip().upper()
+    """Sanitize, alias, and validate ticker symbols for NSE endpoints."""
+    cleaned = symbol.strip().upper().replace("^", "")
+    if cleaned.endswith(".NS") or cleaned.endswith(".BO"):
+        cleaned = cleaned[:-3]
+    cleaned = INDEX_ALIASES.get(cleaned, cleaned)
+    if not _VALID_SYMBOL_RE.fullmatch(cleaned):
+        raise ValueError(f"Invalid NSE symbol format: {symbol!r}")
+    return cleaned
 
 
 @mcp.tool()
@@ -55,8 +76,12 @@ def get_nse_quote(symbol: str) -> str:
     Args:
         symbol: Stock symbol (e.g., 'RELIANCE', 'DRREDDY', 'SBIN', 'NIFTY')
     """
-    clean_sym = _clean_symbol(symbol)
-    url = f"{BASE_URL}/api/quote-equity?symbol={clean_sym}"
+    try:
+        clean_sym = _clean_symbol(symbol)
+    except ValueError as e:
+        return json.dumps({"error": str(e)})
+    encoded_sym = urllib.parse.quote(clean_sym, safe="")
+    url = f"{BASE_URL}/api/quote-equity?symbol={encoded_sym}"
     
     try:
         cookies = _get_nse_session_cookies()
@@ -94,10 +119,14 @@ def get_nse_option_chain(symbol: str) -> str:
     Args:
         symbol: Equity or Index symbol (e.g., 'NIFTY', 'BANKNIFTY', 'DRREDDY')
     """
-    clean_sym = _clean_symbol(symbol)
+    try:
+        clean_sym = _clean_symbol(symbol)
+    except ValueError as e:
+        return json.dumps({"error": str(e)})
     is_index = clean_sym in INDICES
     endpoint = "option-chain-indices" if is_index else "option-chain-equities"
-    url = f"{BASE_URL}/api/{endpoint}?symbol={clean_sym}"
+    encoded_sym = urllib.parse.quote(clean_sym, safe="")
+    url = f"{BASE_URL}/api/{endpoint}?symbol={encoded_sym}"
     
     try:
         cookies = _get_nse_session_cookies()
@@ -118,8 +147,10 @@ def get_nse_option_chain(symbol: str) -> str:
                 ce = item.get("CE", {})
                 pe = item.get("PE", {})
                 
-                # Filter out strikes with zero open interest/activity
-                if ce or pe:
+                # Filter out strikes with zero open interest/activity on both sides
+                ce_oi = ce.get("openInterest") or 0
+                pe_oi = pe.get("openInterest") or 0
+                if (ce or pe) and (ce_oi > 0 or pe_oi > 0):
                     filtered.append({
                         "strike": strike,
                         "CE": {
@@ -138,11 +169,21 @@ def get_nse_option_chain(symbol: str) -> str:
                         }
                     })
 
+            if isinstance(underlying_value, (int, float)) and underlying_value > 0:
+                filtered.sort(
+                    key=lambda row: abs(float(row["strike"]) - float(underlying_value))
+                    if isinstance(row.get("strike"), (int, float))
+                    else float("inf")
+                )
+
+            selected = filtered[:20]
+            selected.sort(key=lambda row: float(row["strike"]) if isinstance(row.get("strike"), (int, float)) else 0.0)
+
             return json.dumps({
                 "symbol": clean_sym,
                 "underlying": underlying_value,
                 "total_strikes": len(filtered),
-                "chain": filtered[:20]  # Limit to 20 relevant strikes for concise LLM response
+                "chain": selected,
             }, indent=2)
     except Exception as e:
         logger.error(f"Error fetching NSE option chain for {clean_sym}: {e}")

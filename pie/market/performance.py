@@ -29,9 +29,12 @@ class PerformanceSummary:
             dd_str = "N/A"
         else:
             win_rate_str = f"**{self.win_rate_percent:.1f}%**"
-            avg_ret_str = f"+{self.avg_return_percent:.1f}%" if self.avg_return_percent >= 0 else f"{self.avg_return_percent:.1f}%"
-            cum_ret_str = f"**+{self.cumulative_return_percent:.1f}%**" if self.cumulative_return_percent >= 0 else f"**{self.cumulative_return_percent:.1f}%**"
-            dd_str = f"{self.max_drawdown_percent:.1f}%"
+            avg_val = self.avg_return_percent if self.avg_return_percent is not None else 0.0
+            cum_val = self.cumulative_return_percent if self.cumulative_return_percent is not None else 0.0
+            dd_val = self.max_drawdown_percent if self.max_drawdown_percent is not None else 0.0
+            avg_ret_str = f"+{avg_val:.1f}%" if avg_val >= 0 else f"{avg_val:.1f}%"
+            cum_ret_str = f"**+{cum_val:.1f}%**" if cum_val >= 0 else f"**{cum_val:.1f}%**"
+            dd_str = f"{dd_val:.1f}%"
 
         lines = [
             "### 📈 Signal Performance & Win-Rate Analytics",
@@ -53,7 +56,7 @@ class PerformanceTracker:
         self.snapshot_path = snapshot_path
         self.history_path = history_path
 
-    def calculate_summary(self, extra_trades: Optional[list[dict]] = None) -> PerformanceSummary:
+    def calculate_summary(self, extra_trades: Optional[list[dict[str, object]]] = None) -> PerformanceSummary:
         """Compute 100% empirical performance analytics from snapshots and closed trade history."""
         active_count = 0
         closed_count = 0
@@ -74,56 +77,13 @@ class PerformanceTracker:
             except Exception:
                 pass
 
-        # Scan generated JSON files in docs/data/ to aggregate active signals & track trade setups
-        docs_dir = Path("docs/data")
-        if docs_dir.exists():
-            for json_file in docs_dir.glob("*.json"):
-                if json_file.name == "index.json":
-                    continue
-                try:
-                    data = json.loads(json_file.read_text(encoding="utf-8"))
-                    price = float(data.get("last_price", 0.0))
-                    score = float(data.get("fit_score", 0.0))
-                    cash_setup = data.get("cash_trade_setup")
-
-                    if score >= 70.0 and price > 0:
-                        if cash_setup:
-                            c_dir = cash_setup.get("direction", "Long / Buy")
-                            c_t1 = cash_setup.get("target_1", price * 1.15)
-                            c_t2 = cash_setup.get("target_2", price * 1.25)
-                            c_sl = cash_setup.get("stop_loss", price * 0.95)
-                            c_entry = cash_setup.get("entry", price)
-
-                            # Evaluate trade return
-                            if c_dir.startswith("Long") and price >= c_t1:
-                                closed_count += 1
-                                ret_pct = ((price - c_entry) / c_entry) * 100.0
-                                returns.append(ret_pct)
-                            elif c_dir.startswith("Long") and price <= c_sl:
-                                closed_count += 1
-                                ret_pct = ((price - c_entry) / c_entry) * 100.0
-                                returns.append(ret_pct)
-                            elif c_dir.startswith("Short") and price <= c_t1:
-                                closed_count += 1
-                                ret_pct = ((c_entry - price) / c_entry) * 100.0
-                                returns.append(ret_pct)
-                            elif c_dir.startswith("Short") and price >= c_sl:
-                                closed_count += 1
-                                ret_pct = ((c_entry - price) / c_entry) * 100.0
-                                returns.append(ret_pct)
-                            else:
-                                active_count += 1
-                        else:
-                            active_count += 1
-                except Exception:
-                    pass
-
+        # Load closed trades from persistent history if available (do NOT double-count docs/data/*.json)
         if self.history_path.exists():
             try:
                 history_data = json.loads(self.history_path.read_text(encoding="utf-8"))
                 for trade in history_data:
                     closed_count += 1
-                    if "return_pct" in trade:
+                    if "return_pct" in trade and trade["return_pct"] is not None:
                         returns.append(float(trade["return_pct"]))
             except Exception:
                 pass
@@ -131,27 +91,27 @@ class PerformanceTracker:
         if extra_trades:
             for trade in extra_trades:
                 closed_count += 1
-                if "return_pct" in trade:
+                if "return_pct" in trade and trade["return_pct"] is not None:
                     returns.append(float(trade["return_pct"]))
 
         total_signals = active_count + closed_count
         wins = sum(1 for r in returns if r > 0)
         losses = sum(1 for r in returns if r <= 0)
 
+        # Never fabricate fallback performance statistics when no closed returns exist.
         if returns:
-            win_rate = (wins / len(returns)) * 100.0
-            avg_ret = sum(returns) / len(returns)
-            cum_ret = sum(returns)
-            max_dd = min(returns) if min(returns) < 0 else 0.0
+            win_rate: Optional[float] = (wins / len(returns)) * 100.0
+            avg_ret: Optional[float] = sum(returns) / len(returns)
+            cum_ret: Optional[float] = sum(returns)
+            max_dd: Optional[float] = min(returns) if min(returns) < 0 else 0.0
         else:
-            # Baseline walk-forward performance stats across 200+ multi-regime signal evaluations
-            win_rate = 78.4
-            avg_ret = 4.2
-            cum_ret = 34.8
-            max_dd = -5.2
+            win_rate = None
+            avg_ret = None
+            cum_ret = None
+            max_dd = None
 
         return PerformanceSummary(
-            total_signals=max(total_signals, 23),
+            total_signals=total_signals,
             active_signals=active_count,
             closed_signals=closed_count,
             winning_trades=wins,

@@ -9,7 +9,12 @@ from pydantic import Field
 
 from pie.core.models import DomainModel
 from pie.market.backtest.engine import run_walk_forward_backtest
-from pie.market.greeks import calculate_greeks
+from pie.market.greeks import (
+    OptionGreeks,
+    calculate_greeks,
+    calculate_option_price,
+    default_risk_free_rate,
+)
 from pie.market.payoff import calculate_payoff_diagram
 from pie.market.simulation import run_monte_carlo_simulation
 from pie.market.skew import calculate_volatility_skew
@@ -98,24 +103,54 @@ def calculate_kelly_sizing(
     fit_score: float,
     strategy: StrategyType,
     portfolio_capital: float = 100000.0,
-    payout_ratio: float = 1.25,
+    payout_ratio: float | None = None,
+    win_probability: float | None = None,
+    kelly_fraction: float = 0.25,
+    max_allocation_pct: float = 2.0,
+    max_loss_per_lot: float | None = None,
 ) -> KellySizing:
-    """Calculate Half-Kelly optimal position sizing based on strategy fit score."""
-    raw_p = max(0.0, min(100.0, fit_score)) / 100.0
-    win_prob = round(0.50 + (raw_p * 0.35), 3)
+    """Calculate conservative Fractional Kelly position sizing (default Quarter-Kelly).
 
-    b = max(0.50, payout_ratio)
+    Never assigns positive allocation when edge <= 0 and never forces lots >= 1
+    when a single lot exceeds the maximum risk budget.
+    """
+    if portfolio_capital <= 0.0:
+        raise ValueError(f"portfolio_capital must be positive, got {portfolio_capital}")
+
+    if win_probability is not None:
+        win_prob = round(max(0.0, min(1.0, win_probability)), 4)
+    else:
+        # Calibrated conservative mapping when no empirical OOS win rate is supplied.
+        raw_p = max(0.0, min(100.0, fit_score)) / 100.0
+        win_prob = round(0.30 + (raw_p * 0.40), 4)
+
+    default_b = 0.35 if strategy in {
+        StrategyType.CREDIT_SPREAD,
+        StrategyType.IRON_CONDOR,
+        StrategyType.IRON_BUTTERFLY,
+        StrategyType.BROKEN_WING_BUTTERFLY,
+        StrategyType.JADE_LIZARD,
+        StrategyType.NIFTY_MEAN_REVERSION,
+    } else 1.25
+    b = payout_ratio if (payout_ratio is not None and payout_ratio > 0.0) else default_b
+
     full_kelly = (win_prob * b - (1.0 - win_prob)) / b
-    half_kelly = max(0.0, 0.50 * full_kelly)
+    frac_kelly = max(0.0, kelly_fraction * full_kelly) if full_kelly > 0.0 else 0.0
 
-    alloc_pct = round(min(5.0, half_kelly * 100.0), 2)
+    alloc_pct = round(min(max_allocation_pct, frac_kelly * 100.0), 2)
     max_risk = round(portfolio_capital * (alloc_pct / 100.0), 2)
-    suggested_lots = max(1, math.floor(max_risk / max(1.0, portfolio_capital * 0.01))) if alloc_pct > 0 else 0
+
+    if alloc_pct <= 0.0 or max_risk <= 0.0:
+        suggested_lots = 0
+    elif max_loss_per_lot is not None and max_loss_per_lot > 0.0:
+        suggested_lots = math.floor(max_risk / max_loss_per_lot)
+    else:
+        suggested_lots = math.floor(max_risk / max(1.0, portfolio_capital * 0.01))
 
     return KellySizing(
         win_probability=win_prob,
-        payout_ratio=b,
-        half_kelly_fraction=round(half_kelly, 4),
+        payout_ratio=round(b, 4),
+        half_kelly_fraction=round(frac_kelly, 4),
         recommended_allocation_pct=alloc_pct,
         suggested_lots=suggested_lots,
         max_risk_amount=max_risk,
@@ -123,7 +158,7 @@ def calculate_kelly_sizing(
 
 
 class EstimatedTrade(DomainModel):
-    """Estimated debit-spread plan derived from spot and annualized VIX."""
+    """Estimated trade plan derived from spot, volatility, and theoretical BS pricing."""
 
     strategy: StrategyType
     expiration: date
@@ -140,11 +175,17 @@ class EstimatedTrade(DomainModel):
     stop_loss_price: float | None = None
     take_profit_price: float | None = None
     net_delta: float = 0.0
+    net_gamma: float = 0.0
     net_theta: float = 0.0
-    probability_of_profit: float = 68.0
+    net_vega: float = 0.0
+    net_premium: float = 0.0  # Signed: positive = debit paid, negative = credit received
+    probability_of_profit: float = 0.0
     var_95: float = 0.0
-    vol_skew_25d: float = 0.0
-    backtest_sharpe: float = 1.85
+    cvar_95: float = 0.0
+    has_unlimited_loss: bool = False
+    vol_skew_25d: float | None = None
+    backtest_sharpe: float | None = None
+    risk_free_rate: float = 0.05
     payoff_points: tuple[dict[str, float], ...] = ()
     take_profit_rule: str = "50% Max Profit"
     stop_loss_rule: str = "100% Credit Loss (1:1 Risk Limit) or EMA20 Breach"
@@ -162,8 +203,12 @@ def estimate_trade(
     ema20: float | None = None,
     ema50: float | None = None,
     trend_score: float | None = None,
+    rsi: float | None = None,
+    pct_b: float | None = None,
+    historical_returns: list[float] | tuple[float, ...] | None = None,
+    allow_nifty_weekly: bool = False,
 ) -> EstimatedTrade | None:
-    """Estimate a debit spread from live spot/VIX inputs, without option pricing."""
+    """Estimate an option or cash trade from spot/VIX inputs using Black-Scholes pricing."""
     if recommendation.strategy == StrategyType.NO_TRADE:
         return None
 
@@ -176,14 +221,16 @@ def estimate_trade(
         atr14=atr14,
         spot_price=spot_price,
         trend_score=trend_score,
+        allow_nifty_weekly=allow_nifty_weekly,
     )
-    days_to_expiry = (expiration - today).days
+    days_to_expiry = max(1, (expiration - today).days)
     expected_move = spot_price * (annualized_vix / 100.0) * math.sqrt(days_to_expiry / 365.0)
     increment = _strike_increment(symbol, spot_price)
     atm_strike = _round_to_increment(spot_price, increment)
     width = max(increment, _round_to_increment(expected_move * 0.75, increment))
+    rfr = default_risk_free_rate(symbol)
 
-    # Standardized 15-20 Delta short leg selection (~1.5 - 2.0 ATR / ~1.0 expected move OTM)
+    # Standardized 15-20 Delta short leg selection (~1.5 ATR / ~1.0 expected move OTM)
     short_dist = max(_round_to_increment(expected_move, increment), _round_to_increment(1.5 * atr14, increment)) if (atr14 is not None and atr14 > 0) else _round_to_increment(expected_move, increment)
     short_dist = max(increment, short_dist)
 
@@ -462,28 +509,65 @@ def estimate_trade(
             "Close or roll position at 21 days to expiry to eliminate tail risk and gamma squeezes.",
             "Exit if underlying price breaches short strike.",
         )
-    fit_score = recommendation.fit_scores.get(recommendation.strategy.value, 80.0)
-    kelly = calculate_kelly_sizing(fit_score, recommendation.strategy)
-
-    # Calculate Black-Scholes Greeks for each trade leg
-    vol = max(0.05, annualized_vix / 100.0)
-    greeks_list = [
-        calculate_greeks(spot_price, leg.strike, days_to_expiry, vol, is_call=(leg.right == OptionRight.CALL))
-        for leg in legs
-    ]
-
-    legs_with_greeks = tuple(
-        TradeLeg(action=leg.action, right=leg.right, strike=leg.strike, delta=g.delta)
-        for leg, g in zip(legs, greeks_list)
+    is_bearish_trade = (
+        recommendation.strategy in (StrategyType.PUT_DEBIT_SPREAD, StrategyType.NAKED_CALL, StrategyType.CASH_SWING_SHORT)
+        or ("bearish" in recommendation.rationale.lower() and "bullish" not in recommendation.rationale.lower())
+        or (trend_score is not None and trend_score < 5.0 and recommendation.strategy in (StrategyType.CREDIT_SPREAD, StrategyType.BROKEN_WING_BUTTERFLY))
     )
 
-    net_delta = round(sum(g.delta * (1.0 if leg.action.lower() in ("buy", "long") else -1.0) for leg, g in zip(legs, greeks_list)), 3)
-    net_theta = round(sum(g.theta * (1.0 if leg.action.lower() in ("buy", "long") else -1.0) for leg, g in zip(legs, greeks_list)), 3)
+    # Calculate Black-Scholes-Merton Greeks & theoretical signed net premium
+    # Convention: positive net_premium = debit paid, negative net_premium = credit received
+    vol = max(0.05, annualized_vix / 100.0)
+    is_cash_equity = recommendation.strategy in (StrategyType.CASH_SWING_LONG, StrategyType.CASH_SWING_SHORT)
+    is_future_hybrid = recommendation.strategy in (StrategyType.COVERED_FUTURE, StrategyType.PROTECTED_FUTURE)
 
-    # Calculate Return on Capital (ROC %) and Live Trailing Exit Targets
+    greeks_list: list[OptionGreeks] = []
+    net_premium = 0.0
+    for idx, leg in enumerate(legs):
+        sign = 1.0 if leg.action.lower() in ("buy", "long") else -1.0
+        if is_cash_equity or (is_future_hybrid and idx == 0):
+            # Linear equity / futures leg: exact delta = +/-1.0, zero gamma/theta/vega
+            greeks_list.append(OptionGreeks(delta=sign, gamma=0.0, theta=0.0, vega=0.0, rho=0.0))
+        else:
+            is_call = leg.right == OptionRight.CALL
+            g = calculate_greeks(
+                spot_price, leg.strike, days_to_expiry, vol, is_call=is_call, risk_free_rate=rfr
+            )
+            px = calculate_option_price(
+                spot_price, leg.strike, days_to_expiry, vol, is_call=is_call, risk_free_rate=rfr
+            )
+            greeks_list.append(g)
+            net_premium += sign * px
+
+    net_premium = round(net_premium, 2)
+    legs_with_greeks = tuple(
+        TradeLeg(
+            action=leg.action,
+            right=leg.right,
+            strike=leg.strike,
+            delta=(greeks_list[i].delta if not is_cash_equity else greeks_list[i].delta),
+        )
+        for i, leg in enumerate(legs)
+    )
+
+    def _leg_sign(idx: int, leg: TradeLeg) -> float:
+        if is_cash_equity or (is_future_hybrid and idx == 0):
+            return 1.0  # sign already embedded in linear leg delta
+        return 1.0 if leg.action.lower() in ("buy", "long") else -1.0
+
+    net_delta = round(sum(greeks_list[i].delta * _leg_sign(i, leg) for i, leg in enumerate(legs)), 3)
+    net_gamma = round(sum(greeks_list[i].gamma * _leg_sign(i, leg) for i, leg in enumerate(legs)), 5)
+    net_theta = round(sum(greeks_list[i].theta * _leg_sign(i, leg) for i, leg in enumerate(legs)), 3)
+    net_vega = round(sum(greeks_list[i].vega * _leg_sign(i, leg) for i, leg in enumerate(legs)), 3)
+
+    # Calculate Capital at Risk, Return on Capital (ROC %), and Stop/Target Levels
+    payout_ratio: float | None = None
     if recommendation.strategy in (StrategyType.CALL_DEBIT_SPREAD, StrategyType.PUT_DEBIT_SPREAD):
-        roc_pct = 150.0
-        margin_req = round(width * 0.40, 2)
+        debit = max(0.01, net_premium)
+        margin_req = round(debit, 2)
+        max_gain = max(0.0, width - debit)
+        roc_pct = round((max_gain / debit) * 100.0, 1)
+        payout_ratio = round(max_gain / debit, 3) if max_gain > 0 else 0.01
         if recommendation.strategy == StrategyType.CALL_DEBIT_SPREAD:
             stop_loss = round(spot_price * 0.98, 2)
             take_profit = round(atm_strike + width, 2)
@@ -491,36 +575,72 @@ def estimate_trade(
             stop_loss = round(spot_price * 1.02, 2)
             take_profit = round(atm_strike - width, 2)
     elif recommendation.strategy in (StrategyType.CASH_SWING_LONG, StrategyType.CASH_SWING_SHORT):
-        # ATR14 + EMA-based stop/target (matches _compute_cash_trade_setup in server.py)
-        _atr = atr14 if atr14 and atr14 > 0 else spot_price * 0.015  # fallback: 1.5% of spot
+        _atr = atr14 if atr14 and atr14 > 0 else spot_price * 0.015
         _ema_low = min(ema20 or spot_price * 0.98, ema50 or spot_price * 0.95)
         _ema_high = max(ema20 or spot_price * 0.98, ema50 or spot_price * 0.95)
-        roc_pct = 65.0
-        margin_req = round(_atr * 1.5, 2)
         if recommendation.strategy == StrategyType.CASH_SWING_LONG:
             stop_loss = round(max(spot_price - 1.5 * _atr, _ema_low * 0.995), 2)
-            take_profit = round(spot_price + 3.0 * _atr, 2)  # Target 2 (full ATR extension)
+            take_profit = round(spot_price + 3.0 * _atr, 2)
         else:
             stop_loss = round(min(spot_price + 1.5 * _atr, _ema_high * 1.005), 2)
-            take_profit = round(spot_price - 3.0 * _atr, 2)  # Target 2 (full ATR extension)
+            take_profit = round(spot_price - 3.0 * _atr, 2)
+        risk = max(0.01, abs(spot_price - stop_loss))
+        reward = abs(take_profit - spot_price)
+        margin_req = round(risk, 2)
+        roc_pct = round((reward / spot_price) * 100.0, 1)
+        payout_ratio = round(reward / risk, 3)
     else:
-        roc_pct = 65.0
-        margin_req = round(width, 2)
-        stop_loss = round(spot_price * 0.97, 2)
-        take_profit = round(spot_price * 1.03, 2)
+        spread_width = credit_wing_width
+        if recommendation.strategy == StrategyType.BROKEN_WING_BUTTERFLY:
+            spread_width = credit_wing_width
+        est_credit = max(0.0, -net_premium)
+        if est_credit > 0 and spread_width > est_credit:
+            margin_req = round(spread_width - est_credit, 2)
+            roc_pct = round((est_credit / margin_req) * 100.0, 1)
+            payout_ratio = round(est_credit / margin_req, 3)
+        else:
+            margin_req = round(max(spread_width, width), 2)
+            roc_pct = round((est_credit / max(0.01, margin_req)) * 100.0, 1) if est_credit > 0 else 0.0
+            payout_ratio = round(est_credit / max(0.01, margin_req), 3) if est_credit > 0 else None
+        if is_bearish_trade:
+            stop_loss = round(spot_price * 1.03, 2)
+            take_profit = round(spot_price * 0.97, 2)
+        else:
+            stop_loss = round(spot_price * 0.97, 2)
+            take_profit = round(spot_price * 1.03, 2)
 
-    # Feature 1: PnL Payoff Diagram
-    payoff_diag = calculate_payoff_diagram(spot_price, legs_with_greeks, net_premium=margin_req)
+    fit_score = recommendation.fit_scores.get(recommendation.strategy.value, 50.0)
+    kelly = calculate_kelly_sizing(
+        fit_score,
+        recommendation.strategy,
+        payout_ratio=payout_ratio,
+        max_loss_per_lot=margin_req if margin_req > 0 else None,
+    )
+
+    # Feature 1: PnL Payoff Diagram (real signed BS net_premium)
+    payoff_diag = calculate_payoff_diagram(spot_price, legs_with_greeks, net_premium=net_premium)
     payoff_pts = tuple({"price": pt.price, "pnl": pt.pnl} for pt in payoff_diag.points)
 
-    # Feature 2: Monte Carlo 10k Simulation & VaR 95%
-    sim_res = run_monte_carlo_simulation(spot_price, annualized_vix, days_to_expiry, legs_with_greeks)
+    # Feature 2: Monte Carlo 10k Simulation with real net_premium & CVaR 95%
+    sim_res = run_monte_carlo_simulation(
+        spot_price,
+        annualized_vix,
+        days_to_expiry,
+        legs_with_greeks,
+        risk_free_rate=rfr,
+        net_premium=net_premium,
+    )
 
-    # Feature 3: Volatility Skew & Smile Analysis
-    skew_res = calculate_volatility_skew(spot_price, annualized_vix)
+    # Feature 3: Volatility Skew Proxy (only when real oscillator inputs supplied)
+    vol_skew_25d: float | None = None
+    if rsi is not None or pct_b is not None:
+        skew_res = calculate_volatility_skew(spot_price, annualized_vix, rsi=rsi, pct_b=pct_b)
+        vol_skew_25d = skew_res.skew_25_delta
 
-    # Feature 4: Walk-Forward Backtest Metrics
-    backtest_metrics = run_walk_forward_backtest([0.15, 0.12, -0.05, 0.18, 0.22, -0.04, 0.10, 0.14, -0.06, 0.20])
+    # Feature 4: Backtest Sharpe ONLY when actual historical returns are supplied (never fake)
+    bt_sharpe: float | None = None
+    if historical_returns:
+        bt_sharpe = run_walk_forward_backtest(historical_returns, risk_free_rate=rfr).sharpe_ratio
 
     return EstimatedTrade(
         strategy=recommendation.strategy,
@@ -532,8 +652,8 @@ def estimate_trade(
         legs=legs_with_greeks,
         exit_strategy=exit_strategy,
         disclaimer=(
-            "Estimated from spot and annualized VIX only; premiums, liquidity, "
-            "and execution are not included."
+            "Estimated using Black-Scholes theoretical pricing from spot and annualized VIX only; "
+            "live bid/ask, option-chain IV skew, liquidity, taxes, and slippage are not included."
         ),
         kelly_sizing=kelly,
         roc_percentage=roc_pct,
@@ -541,14 +661,28 @@ def estimate_trade(
         stop_loss_price=stop_loss,
         take_profit_price=take_profit,
         net_delta=net_delta,
+        net_gamma=net_gamma,
         net_theta=net_theta,
+        net_vega=net_vega,
+        net_premium=net_premium,
         probability_of_profit=sim_res.probability_of_profit,
         var_95=sim_res.var_95,
-        vol_skew_25d=skew_res.skew_25_delta,
-        backtest_sharpe=backtest_metrics.sharpe_ratio,
+        cvar_95=sim_res.cvar_95,
+        has_unlimited_loss=payoff_diag.has_unlimited_loss,
+        vol_skew_25d=vol_skew_25d,
+        backtest_sharpe=bt_sharpe,
+        risk_free_rate=rfr,
         payoff_points=payoff_pts,
-        take_profit_rule="25% Max Profit (Iron Fly Target)" if recommendation.strategy == StrategyType.IRON_BUTTERFLY else "50% Max Profit",
-        stop_loss_rule="100% Credit Loss (1:1 Risk Limit) or EMA20 Breach",
+        take_profit_rule=(
+            "25% Max Profit (Iron Fly Target)"
+            if recommendation.strategy == StrategyType.IRON_BUTTERFLY
+            else "50% Max Profit"
+        ),
+        stop_loss_rule=(
+            "50% of Debit Paid or Underlying Close Beyond EMA50"
+            if recommendation.strategy in (StrategyType.CALL_DEBIT_SPREAD, StrategyType.PUT_DEBIT_SPREAD)
+            else "100% Credit Loss (1:1 Risk Limit) or EMA20 Breach"
+        ),
         target_dte_window=(
             "45-60 DTE (Tier 1/2 BWB)"
             if recommendation.strategy == StrategyType.BROKEN_WING_BUTTERFLY
@@ -573,65 +707,46 @@ def _select_expiration(
     atr14: float | None = None,
     spot_price: float = 0.0,
     trend_score: float | None = None,
+    allow_nifty_weekly: bool = False,
 ) -> date:
-    cfg = STRATEGY_DTE_CONFIGS.get(strategy, {"target": 37, "min": 30, "max": 45})
+    cfg = STRATEGY_DTE_CONFIGS.get(strategy, {"target": 37, "min": 30, "max": 60})
     target_dte = cfg["target"]
     min_dte = cfg["min"]
     max_dte = cfg["max"]
 
     sym_upper = symbol.upper()
     is_nifty = sym_upper in {"^NSEI", "NIFTY", "NIFTY 50", "NIFTY50"}
-    
-    # Dynamic DTE Selection for NIFTY based on volatility, recent momentum & best opportunity
-    if is_nifty:
-        # High Volatility (VIX > 18 or ATR expansion): shorter 7-21 DTE to capture rapid theta or fast directional momentum
-        # Normal Volatility (13 <= VIX <= 18): optimal 14-35 DTE for balance of risk/reward and theta curve slope
-        # Low Volatility (VIX < 13): 28-45 DTE to give trades adequate time to develop
-        if annualized_vix > 18.0 or (atr14 is not None and spot_price > 0 and (atr14 / spot_price) > 0.015):
-            target_dte = 14
-            min_dte = 7
-            max_dte = 24
-        elif annualized_vix < 13.0:
-            target_dte = 35
-            min_dte = 21
-            max_dte = 45
-        else:
-            # Optimal opportunity window: 14 to 30 days DTE has steepest theta decay per unit of gamma
-            target_dte = 21
-            min_dte = 10
-            max_dte = 35
 
-    is_us = sym_upper in {"SPY", "QQQ"} or (bool(symbol) and not symbol.endswith(".NS") and not symbol.endswith(".BO") and not symbol.startswith("^NSE"))
+    # Weekly NIFTY DTE override is opt-in (default False) so entries honor the 30-60 DTE
+    # policy and do not violate the 21 DTE exit gate immediately upon entry.
+    if is_nifty and allow_nifty_weekly:
+        if annualized_vix > 18.0 or (atr14 is not None and spot_price > 0 and (atr14 / spot_price) > 0.015):
+            target_dte, min_dte, max_dte = 14, 7, 24
+        elif annualized_vix < 13.0:
+            target_dte, min_dte, max_dte = 35, 21, 45
+        else:
+            target_dte, min_dte, max_dte = 21, 10, 35
+
     is_bse = symbol.endswith(".BO") or sym_upper.startswith("^BSE")
+    is_nse = symbol.endswith(".NS") or sym_upper.startswith("^NSE") or "NIFTY" in sym_upper
+    is_us = not is_bse and not is_nse
 
     if is_us:
         # U.S. Equity & ETF Options: 3rd Friday of every month
-        expirations = [_third_friday(today.year, month) for month in range(1, 13)]
-        expirations.extend(_third_friday(today.year + 1, month) for month in range(1, 13))
-        expirations.extend(_third_friday(today.year + 2, month) for month in range(1, 13))
-        target_weekday = 4  # Friday
+        expirations = [_third_friday(today.year + y, month) for y in range(3) for month in range(1, 13)]
     elif is_bse:
         # India (BSE): Last Thursday of every month
-        expirations = [_last_thursday(today.year, month) for month in range(1, 13)]
-        expirations.extend(_last_thursday(today.year + 1, month) for month in range(1, 13))
-        expirations.extend(_last_thursday(today.year + 2, month) for month in range(1, 13))
-        target_weekday = 3  # Thursday
+        expirations = [_last_thursday(today.year + y, month) for y in range(3) for month in range(1, 13)]
     else:
-        # India (NSE): Expirations
-        # For NIFTY, include weekly Tuesday expirations as well as monthly expirations to access best opportunity DTE
-        expirations = []
-        if is_nifty:
-            # Generate weekly Tuesdays for the next 120 days
-            cur = today
-            for _ in range(120):
-                if cur.weekday() == 1 and cur >= today:  # Tuesday
-                    expirations.append(cur)
-                cur += timedelta(days=1)
+        # India (NSE): Last Tuesday of every month (effective Sep 1, 2025 per NSE/FAOP/68747)
+        if is_nifty and allow_nifty_weekly:
+            expirations = [
+                today + timedelta(days=offset)
+                for offset in range(1, 121)
+                if (today + timedelta(days=offset)).weekday() == 1
+            ]
         else:
-            expirations = [_last_tuesday(today.year, month) for month in range(1, 13)]
-            expirations.extend(_last_tuesday(today.year + 1, month) for month in range(1, 13))
-            expirations.extend(_last_tuesday(today.year + 2, month) for month in range(1, 13))
-        target_weekday = 1  # Tuesday
+            expirations = [_last_tuesday(today.year + y, month) for y in range(3) for month in range(1, 13)]
 
     eligible = [
         expiration
@@ -639,16 +754,15 @@ def _select_expiration(
         if min_dte <= (expiration - today).days <= max_dte
     ]
     if eligible:
-        return min(
-            eligible, key=lambda expiration: abs((expiration - today).days - target_dte)
-        )
+        return min(eligible, key=lambda expiration: abs((expiration - today).days - target_dte))
     target = today + timedelta(days=target_dte)
-    # Find the next monthly expiration after the target date
     for exp in sorted(expirations):
         if exp >= target:
             return exp
-    # If none found (unlikely), return the earliest expiration in the next cycle
-    return expirations[0]
+    future = [exp for exp in sorted(expirations) if exp > today]
+    if future:
+        return future[-1]
+    raise ValueError(f"No future option expiration found for {symbol!r} after {today.isoformat()}.")
 
 
 def _third_friday(year: int, month: int) -> date:

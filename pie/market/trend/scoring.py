@@ -8,11 +8,12 @@ from pie.market.trend.rules import RuleResult
 
 
 def calculate_trend_score(results: Collection[RuleResult]) -> TrendScore:
-    """Normalize passed rule weights to the inclusive zero-to-ten range."""
-    total_weight = sum(result.weight for result in results)
+    """Normalize passed rule weights over evaluated rules to the [0.0, 10.0] range."""
+    evaluated = [result for result in results if result.evaluated]
+    total_weight = sum(result.weight for result in evaluated)
     if total_weight <= 0:
         return TrendScore(value=0.0)
-    passed_weight = sum(result.weight for result in results if result.passed)
+    passed_weight = sum(result.weight for result in evaluated if result.passed)
     return TrendScore(value=round((passed_weight / total_weight) * 10.0, 2))
 
 

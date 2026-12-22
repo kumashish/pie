@@ -68,7 +68,10 @@ class TrendEngine:
         results = tuple(rule.evaluate(snapshot, indicators, history) for rule in self.rules)
         score = calculate_trend_score(results)
         confidence = calculate_confidence(indicators, results)
-        indicator_values = {name: result.value for name, result in indicators.items()}
+        indicator_values: dict[str, float | None] = {
+            name: result.value for name, result in indicators.items()
+        }
+        indicator_values["last_price"] = float(snapshot.last_price)
         rsi_val = indicator_values.get("RSI(14)")
         bb_val = indicator_values.get("BB(20,2)")
         if rsi_val is not None and bb_val is not None:

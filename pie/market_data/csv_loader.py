@@ -5,23 +5,39 @@ from pathlib import Path
 import polars as pl
 
 REQUIRED_SOURCE_COLUMNS = {"Date", "Open", "High", "Low", "Close", "Volume"}
+REQUIRED_CANONICAL_COLUMNS = {"timestamp", "open", "high", "low", "close", "volume"}
 
 
 def load_ohlcv_csv(path: Path) -> pl.DataFrame:
-    """Load a Date/Open/High/Low/Close/Volume CSV into canonical OHLCV columns."""
+    """Load either TitleCase (Date/Open/...) or canonical lowercase OHLCV CSV files."""
     data = pl.read_csv(path)
-    missing_columns = REQUIRED_SOURCE_COLUMNS.difference(data.columns)
-    if missing_columns:
-        msg = f"CSV is missing required columns: {sorted(missing_columns)}"
-        raise ValueError(msg)
-    return data.select(
-        pl.col("Date").str.strptime(pl.Datetime, format="%Y-%m-%d", strict=True).alias("timestamp"),
-        pl.col("Open").cast(pl.Float64, strict=True).alias("open"),
-        pl.col("High").cast(pl.Float64, strict=True).alias("high"),
-        pl.col("Low").cast(pl.Float64, strict=True).alias("low"),
-        pl.col("Close").cast(pl.Float64, strict=True).alias("close"),
-        pl.col("Volume").cast(pl.Int64, strict=True).alias("volume"),
-    )
+    cols = set(data.columns)
+    if REQUIRED_SOURCE_COLUMNS.issubset(cols):
+        return data.select(
+            pl.col("Date").str.strptime(pl.Datetime, format="%Y-%m-%d", strict=True).alias("timestamp"),
+            pl.col("Open").cast(pl.Float64, strict=True).alias("open"),
+            pl.col("High").cast(pl.Float64, strict=True).alias("high"),
+            pl.col("Low").cast(pl.Float64, strict=True).alias("low"),
+            pl.col("Close").cast(pl.Float64, strict=True).alias("close"),
+            pl.col("Volume").cast(pl.Int64, strict=True).alias("volume"),
+        )
+    if REQUIRED_CANONICAL_COLUMNS.issubset(cols):
+        ts_expr = (
+            pl.col("timestamp").str.strptime(pl.Datetime, strict=False)
+            if data.schema["timestamp"] == pl.Utf8
+            else pl.col("timestamp").cast(pl.Datetime, strict=False)
+        )
+        return data.select(
+            ts_expr.alias("timestamp"),
+            pl.col("open").cast(pl.Float64, strict=True).alias("open"),
+            pl.col("high").cast(pl.Float64, strict=True).alias("high"),
+            pl.col("low").cast(pl.Float64, strict=True).alias("low"),
+            pl.col("close").cast(pl.Float64, strict=True).alias("close"),
+            pl.col("volume").cast(pl.Int64, strict=False).alias("volume"),
+        ).drop_nulls(subset=["timestamp", "open", "high", "low", "close"])
+    missing_columns = REQUIRED_SOURCE_COLUMNS.difference(cols)
+    msg = f"CSV is missing required columns: {sorted(missing_columns)}"
+    raise ValueError(msg)
 
 
 def get_symbol_cache_path(symbol: str, storage_dir: Path = Path("data/market")) -> Path:

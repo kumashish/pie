@@ -35,10 +35,15 @@ class RegimeConfluenceResult:
 def evaluate_vix_spiking(
     vix: float | None = None,
     vix_change_20d: float | None = None,
+    *,
+    vix_change_is_ratio: bool | None = None,
 ) -> tuple[VolatilityRegime, bool, str]:
     """Check whether VIX is in a spiking / volatility expansion panic regime.
-    
-    Trigger: VIX > 28.0 or 20-day VIX change >= +20% (+0.20 or 20.0).
+
+    Trigger: VIX > 28.0 or 20-day VIX change >= +20%.
+    Pass ``vix_change_is_ratio=True`` for fractional ratios (e.g. ``0.25`` = +25%)
+    or ``False`` for percentage points (e.g. ``0.8`` = +0.8%, ``25.0`` = +25%).
+    When omitted (``None``), preserves legacy auto-scaling for backward compatibility.
     """
     if vix is None and vix_change_20d is None:
         return VolatilityRegime.NORMAL, False, "VIX data unavailable; defaulting to normal volatility."
@@ -46,8 +51,12 @@ def evaluate_vix_spiking(
     vix_val = vix if vix is not None else 20.0
     change_val = vix_change_20d if vix_change_20d is not None else 0.0
 
-    # Normalize percentage change if passed as ratio (e.g. 0.25 -> 25%)
-    change_pct = change_val * 100.0 if (-1.0 <= change_val <= 1.0 and change_val != 0.0) else change_val
+    if vix_change_is_ratio is True:
+        change_pct = change_val * 100.0
+    elif vix_change_is_ratio is False:
+        change_pct = change_val
+    else:
+        change_pct = change_val * 100.0 if (-1.0 <= change_val <= 1.0 and change_val != 0.0) else change_val
 
     is_spiking = (vix_val > 28.0) or (change_pct >= 20.0)
 
@@ -159,12 +168,16 @@ def evaluate_regime_confluence(
     rationale = [vix_msg, bm_msg] + ema_notes
 
     if is_spiking:
-        # Disqualify directional debit spreads and cash swing trades in VIX panic mode
+        # Disqualify directional debit spreads, cash swings, and unhedged short-vol in VIX panic mode
         disqualified.update({
             "call_debit_spread",
             "put_debit_spread",
             "cash_swing_long",
             "cash_swing_short",
+            "naked_put",
+            "naked_call",
+            "short_strangle",
+            "ratio_put_spread",
         })
 
     return RegimeConfluenceResult(

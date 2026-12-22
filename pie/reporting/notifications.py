@@ -68,14 +68,23 @@ class NotificationDispatcher:
         return score >= threshold
 
     @classmethod
+    def _is_exit_or_risk_alert(cls, market_row: dict[str, Any]) -> bool:
+        """Return True for urgent exit, stop-loss, gamma, or risk circuit-breaker alerts."""
+        if market_row.get("is_exit"):
+            return True
+        signal = str(market_row.get("signal", "")).lower()
+        return any(k in signal for k in ("exit", "stop loss", "gamma", "review / roll", "circuit breaker"))
+
+    @classmethod
     def _rank_alerts(cls, market_rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
-        """Filter to high-conviction alerts, deduplicate by symbol, and sort by priority."""
+        """Filter entries by conviction threshold while ALWAYS preserving exit/risk alerts."""
         best_by_key: dict[str, tuple[tuple[int, float], dict[str, Any]]] = {}
         for row in market_rows:
-            if not cls._is_high_conviction(row):
+            is_urgent = cls._is_exit_or_risk_alert(row)
+            if not is_urgent and not cls._is_high_conviction(row):
                 continue
             key = str(row.get("symbol") or row.get("market") or id(row))
-            priority = (1 if row.get("is_exit") else 0, cls._normalize_score(row))
+            priority = (1 if is_urgent else 0, cls._normalize_score(row))
             existing = best_by_key.get(key)
             if existing is None or priority > existing[0]:
                 best_by_key[key] = (priority, row)
@@ -165,12 +174,24 @@ class NotificationDispatcher:
         market_rows: list[dict[str, Any]],
         max_messages: Optional[int] = None,
     ) -> list[dict[str, Any]]:
-        """Rank high-conviction alerts and dispatch at most max_messages (default 3)."""
+        """Rank alerts so exit/risk alerts always dispatch first, capping only entry alerts."""
         limit = self.max_telegram_messages if max_messages is None else max(0, int(max_messages))
-        ranked = self._rank_alerts(market_rows)[:limit]
+        ranked = self._rank_alerts(market_rows)
+        urgent = [row for row in ranked if self._is_exit_or_risk_alert(row)]
+        entries = [row for row in ranked if not self._is_exit_or_risk_alert(row)]
+        selected = urgent + entries[: max(0, limit - len(urgent))]
         dispatched: list[dict[str, Any]] = []
-        for row in ranked:
-            results = self.dispatch_all(row)
+        for row in selected:
+            if self._is_exit_or_risk_alert(row):
+                # Bypass entry message cap for urgent exit/risk alerts.
+                saved_limit = self.max_telegram_messages
+                self.max_telegram_messages = max(saved_limit, self._telegram_sent_count + 1)
+                try:
+                    results = self.dispatch_all(row)
+                finally:
+                    self.max_telegram_messages = saved_limit
+            else:
+                results = self.dispatch_all(row)
             dispatched.append({"symbol": row.get("symbol"), "results": results})
         return dispatched
 
@@ -180,8 +201,9 @@ class NotificationDispatcher:
         queue_path: Optional[Path] = None,
         is_exit: bool = False,
     ) -> bool:
-        """Queue a high-conviction alert for batch ranking and capped delivery."""
-        if not self._is_high_conviction(market_row):
+        """Queue high-conviction entries and ALL exit/risk alerts for priority delivery."""
+        urgent = is_exit or self._is_exit_or_risk_alert(market_row)
+        if not urgent and not self._is_high_conviction(market_row):
             return False
         path = queue_path or Path(os.environ.get("PIE_ALERT_QUEUE_PATH", str(DEFAULT_ALERT_QUEUE_PATH)))
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -196,7 +218,7 @@ class NotificationDispatcher:
         entry = dict(market_row)
         if isinstance(entry.get("expiration"), datetime):
             entry["expiration"] = entry["expiration"].isoformat()
-        entry["is_exit"] = bool(is_exit or entry.get("is_exit", False))
+        entry["is_exit"] = urgent
         existing.append(entry)
         path.write_text(json.dumps(existing, indent=2), encoding="utf-8")
         return True
@@ -206,7 +228,7 @@ class NotificationDispatcher:
         queue_path: Optional[Path] = None,
         max_messages: Optional[int] = None,
     ) -> list[dict[str, Any]]:
-        """Load queued alerts, clear the queue, and dispatch top alerts up to max_messages."""
+        """Dispatch queued alerts and delete the queue only if no delivery failed."""
         path = queue_path or Path(os.environ.get("PIE_ALERT_QUEUE_PATH", str(DEFAULT_ALERT_QUEUE_PATH)))
         if not path.exists():
             return []
@@ -215,11 +237,17 @@ class NotificationDispatcher:
             rows = loaded if isinstance(loaded, list) else []
         except (json.JSONDecodeError, OSError):
             rows = []
-        try:
-            path.unlink()
-        except OSError:
-            pass
-        return self.dispatch_batch_alerts(rows, max_messages=max_messages)
+        if not rows:
+            return []
+        dispatched = self.dispatch_batch_alerts(rows, max_messages=max_messages)
+        any_configured = bool(self.telegram_token or self.slack_url or self.discord_url)
+        any_succeeded = any(any(item["results"].values()) for item in dispatched)
+        if not any_configured or any_succeeded:
+            try:
+                path.unlink()
+            except OSError:
+                pass
+        return dispatched
 
     def _http_post(self, url: str, data: dict) -> bool:
         """Helper for making synchronous HTTP POST requests."""

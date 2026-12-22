@@ -276,9 +276,14 @@ class InstitutionalVolumeRule(TrendRule):
         """Check whether current volume exceeds 20-day average volume and meets 500k liquidity minimum."""
         if history.height < 20 or "volume" not in history.columns:
             return self._unavailable("Insufficient volume history.")
-        volumes = history.get_column("volume").tail(20).to_list()
+        volumes_raw = history.get_column("volume").tail(20).to_list()
+        if any(v is None for v in volumes_raw):
+            return self._unavailable("Volume series contains null values.")
+        volumes = [float(v) for v in volumes_raw]
         avg_vol = sum(volumes[:-1]) / max(1, len(volumes) - 1)
-        curr_vol = float(volumes[-1])
+        curr_vol = volumes[-1]
+        if avg_vol <= 0.0:
+            return self._unavailable("Zero average volume (index or unquoted volume feed).")
         sufficient_liquidity = avg_vol >= 500_000
         passed = curr_vol >= avg_vol * 1.05 and sufficient_liquidity
         if not sufficient_liquidity:

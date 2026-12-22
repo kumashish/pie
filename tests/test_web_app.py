@@ -27,7 +27,7 @@ class TestWebAppUI(unittest.TestCase):
         chip_symbols = re.findall(r'data-symbol="([^"]+)"', self.index_content)
         self.assertGreaterEqual(len(chip_symbols), 8, "Must have at least 8 QuickSelect chips")
 
-        expected_symbols = {"SPY", "QQQ", "^NSEI", "^NSEBANK", "NIFTY_FIN_SERVICE.NS", "^NSEMDCP50", "^BSESN", "TITAN.NS", "NVDA"}
+        expected_symbols = {"^NSEI", "^NSEBANK", "NIFTY_FIN_SERVICE.NS", "^NSEMDCP50", "^BSESN", "TITAN.NS", "RELIANCE.NS", "TCS.NS", "KOTAKBANK.NS"}
         found_symbols = set(chip_symbols)
         for expected in expected_symbols:
             self.assertIn(expected, found_symbols, f"QuickSelect chip for {expected} must be present in index.html")

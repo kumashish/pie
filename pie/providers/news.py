@@ -119,29 +119,5 @@ class StockNewsProvider:
         except Exception:
             pass
 
-        # 3. Fallback news items if offline or APIs restricted
-        default_publisher = "Moneycontrol / Economic Times" if is_indian else "Market Intelligence"
-        default_link = f"https://www.moneycontrol.com/us-markets/stockpricequote/{clean_sym.lower()}" if is_indian else f"https://finance.yahoo.com/quote/{clean_sym}"
-        return (
-            NewsArticle(
-                title=f"{clean_sym} Quarterly Earnings, Breakout Signals & Options Volatility Update",
-                publisher=default_publisher,
-                link=default_link,
-                published_at="Today",
-                sentiment="bullish",
-            ),
-            NewsArticle(
-                title=f"Institutional Position Flow & Volatility Surface Breakdown for {clean_sym}",
-                publisher="Economic Times Markets",
-                link=default_link,
-                published_at="1h ago",
-                sentiment="neutral",
-            ),
-            NewsArticle(
-                title=f"Macro Trend Analysis & Key Technical Support/Resistance Levels for {clean_sym}",
-                publisher="Moneycontrol Pro",
-                link=default_link,
-                published_at="3h ago",
-                sentiment="bullish",
-            ),
-        )
+        # 3. Never fabricate placeholder news/earnings headlines when offline or restricted.
+        return ()
