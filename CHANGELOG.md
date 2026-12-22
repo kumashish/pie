@@ -9,6 +9,28 @@ All notable refinements to the Portfolio Intelligence Engine are recorded chrono
 - Updated `ARCHITECTURE.md` to reflect the actual 12-indicator / 11-rule Polars architecture and target Research / Production / Hard Risk Gate / Execution separation.
 - Created `IMPLEMENTATION_PLAN.md`, `RESEARCH_LOG.md`, `RISK_POLICY.md`, `BACKTEST_RESULTS.md`, `CHANGELOG.md`, and `TODO.md`.
 
+### Added & Fixed — Full Local Backlog Sweep (Tasks A–G)
+- **`N(d2)` High-Vol Call Spread Targeting (`greeks.py`, `trade_estimate.py`):** added `calculate_itm_probability()` and targeted `N(d2)` on call credit spreads when `vol >= 30%`, resolving the `N(d1) - N(d2)` skewness gap on `GOOGL` and `NVDA`.
+- **CBOE VIX & IVR/IVP (`pie/market/vix.py`):** added two-consecutive-zero-bid truncation outward from `K_0`, `bid >= 0`/`ask >= bid`/`K > 0` validation, fail-closed forward price, `interpolate_cboe_vix_30d()`, and `calculate_vix_rank_and_percentile()`.
+- **Persistent Ledger & Shadow Execution (`pie/risk/ledger.py`, `pie/execution/paper.py`):** created isolated INR/USD multi-leg position ledger and read-only/paper execution simulator strictly gated by `RiskPolicy` (zero live broker access).
+- **State & Alert Isolation (`split_market_runner.py`, `notifications.py`, `generate_web_data.py`):** separated cash tracking to `state/cash/`, alert queue to `state/alerts/pending_alerts.json`, and `high_score_signals.json` to `state/`.
+- **Reporting & Scheduling Fixes (`split_market_runner.py`, `readme_update.py`, `recos.py`, `generate_web_data.py`):** DST-aware `ZoneInfo("America/New_York")` / `ZoneInfo("Asia/Kolkata")`, fixed 12-vs-13 markdown columns and `int(leg.strike)` truncation, removed dead `generate_readme_snapshot` stub and `Market Regime` column mismatch, switched snapshot updates to `upsert_snapshot_entry()`.
+- **MTF & HMM Fixes (`multi_timeframe_sma.py`, `hmm.py`, `strategy.py`):** hierarchical 50/50 positional vs intraday MTF weighting; HMM now uses `predict_proba(X)[-1]`, rolling realized vol, `full` covariance, `n >= 252`, convergence check, and explicit `valid=False` (no fake `0.33` defaults).
+- **Housekeeping & Strict Typing:** flagged degenerate `10500/10500` record in `reports/market/closed_trades.md:17`; fixed strict `mypy` error in `pie/market/performance.py` and `tests/test_financial_integrity.py`.
+
+### Added — Single-Stock Realized HV30 Volatility Pricing
+- `pie/market/vix.py`: hardened `calculate_realized_vix()` (preserves row spacing before `shift(1)`, masks non-positive/NaN/inf values, guards `std > 0`); added shared `resolve_effective_volatility()` using `index_vix` for indices/broad ETFs and `max(index_vix, stock_HV30)` for single stocks (macro panic filter continues to receive index VIX separately).
+- `pie/web/server.py` & `pie/cli/app.py`: wired `resolve_effective_volatility()` into `estimate_trade()` and exposed `pricing_volatility` / `pricing_volatility_source` in `/api/analyze` JSON output.
+- Tests: added `test_realized_hv30_and_effective_volatility_resolver` in `tests/test_financial_integrity.py` (`118 passed, 0 failed`).
+- U.S. local benchmark (`index VIX = 18.0` + single-stock `HV30`): `credit / width >= 0.25` pass rate rose from **`5 / 8`** to **`6 / 8`** (`SPY 0.291`, `QQQ 0.257`, `AAPL 0.334`, `MSFT 0.311`, `AMZN 0.262`, `META 0.313`). Exposed high-vol `N(d1)` vs `N(d2)` asymmetry on `GOOGL` (`42.4%` HV30, `c/w = 0.214`) and `NVDA` (`114.4%` HV30, `c/w = 0.136`).
+
+### Added / Calibrated — Short-Strike Delta & Wing-Width Calibration (Task 1)
+- `pie/market/trade_estimate.py`: added `_find_delta_strike()`, `_calibrate_credit_wing()`, and `_compute_actual_wing_width()`. Credit spreads now target **`28Δ`** (`CREDIT_SPREAD_TARGET_DELTA`), Iron Condors target **`18Δ`** (`IRON_CONDOR_TARGET_DELTA`), and protective wings narrow step-by-step down to `1×increment` until `credit / width >= 0.25` (never moving the short leg closer to spot). Exposed exact `credit_to_width_ratio`, `breakeven_win_rate`, and `actual_wing_width` on `EstimatedTrade`.
+- `pie/risk/policy.py`: added deterministic `min_credit_to_width_ratio = 0.25` hard gate for defined-risk short-premium spreads (`CREDIT_SPREAD`, `IRON_CONDOR`, `IRON_BUTTERFLY`, `NIFTY_MEAN_REVERSION`) and enriched zero-edge Kelly breach text with `breakeven_win_rate` vs `POP`.
+- `pie/web/server.py`: surfaced `credit_to_width_ratio`, `breakeven_win_rate`, and `actual_wing_width` in `/api/analyze` JSON output.
+- Tests: updated legacy `<= 0.25` delta ceiling assertions in `tests/test_trade_estimate.py` and `pie/tests/test_guardrails.py` to `0.20–0.32Δ` for calibrated credit spreads; added 2 tests in `tests/test_financial_integrity.py` (`117 passed, 0 failed`).
+- U.S. local benchmark (`VIX = 18.0`): `credit / width >= 0.25` pass rate improved from **`0 / 8`** (`0.08–0.12` typical) to **`5 / 8`** (`SPY 0.291`, `QQQ 0.257`, `AAPL 0.316`, `MSFT 0.266`, `META 0.254`); `NVDA/AMZN/GOOGL` honestly fail at flat `18%` VIX proxy pending single-stock IV feed.
+
 ### Fixed — Data Integrity, Security & Alert Safety
 - `pie/providers/yahoo.py`: removed `.fill_null(0)` on volume (enforces no-zero-fill rule).
 - `pie/providers/news.py`: removed fabricated placeholder `"Quarterly Earnings"` / bullish headlines returned on fetch failure.

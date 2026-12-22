@@ -215,9 +215,16 @@ def _summarize_rows(rows: list[dict[str, Any]], *, symbol: str, is_india: bool) 
     pos_avail = [row for row in available if row["category"] == "positional"]
     pos_bull = [row for row in pos_avail if row["status"] == "Bullish"]
 
-    alignment_pct = (
-        round((len(bullish) / len(available)) * 100.0, 1) if available else None
-    )
+    # Hierarchical weighting: positional (1d/1wk/1mo) and intraday each contribute 50%
+    # when both are available, preventing 11 correlated intraday bars from drowning out 3 positional bars.
+    if intraday_avail and pos_avail:
+        intraday_ratio = len(intraday_bull) / len(intraday_avail)
+        pos_ratio = len(pos_bull) / len(pos_avail)
+        alignment_pct: float | None = round(((intraday_ratio * 0.5) + (pos_ratio * 0.5)) * 100.0, 1)
+    elif available:
+        alignment_pct = round((len(bullish) / len(available)) * 100.0, 1)
+    else:
+        alignment_pct = None
 
     if alignment_pct is None:
         alignment_label = "Insufficient Data"

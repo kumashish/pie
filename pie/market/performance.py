@@ -91,8 +91,12 @@ class PerformanceTracker:
         if extra_trades:
             for trade in extra_trades:
                 closed_count += 1
-                if "return_pct" in trade and trade["return_pct"] is not None:
-                    returns.append(float(trade["return_pct"]))
+                raw_ret = trade.get("return_pct")
+                if isinstance(raw_ret, (int, float, str)):
+                    try:
+                        returns.append(float(raw_ret))
+                    except ValueError:
+                        pass
 
         total_signals = active_count + closed_count
         wins = sum(1 for r in returns if r > 0)

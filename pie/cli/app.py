@@ -188,8 +188,12 @@ def analyze_market(
     _atr14_val = float(_atr14_raw) if _atr14_raw is not None else None
     _ema20_val = float(_ema20_raw) if _ema20_raw is not None else None
     _ema50_val = float(_ema50_raw) if _ema50_raw is not None else None
+    from pie.market.vix import resolve_effective_volatility
+    pricing_vol, pricing_vol_source = resolve_effective_volatility(
+        symbol, data, vix, vix_source
+    )
     estimated_trade = estimate_trade(
-        symbol, float(snapshot.last_price), vix, recommendation, vix_source,
+        symbol, float(snapshot.last_price), pricing_vol, recommendation, pricing_vol_source,
         atr14=_atr14_val, ema20=_ema20_val, ema50=_ema50_val,
         trend_score=trend.trend_score.value,
     )

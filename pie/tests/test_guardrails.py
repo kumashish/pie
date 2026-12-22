@@ -121,9 +121,9 @@ class TestStrategyGuardrails(unittest.TestCase):
         # Spot is 500, expected move / 1.5 ATR distance put short strike below 492.5
         self.assertLessEqual(short_leg.strike, 500.0 - 7.5)
         self.assertIsNotNone(short_leg.delta)
-        # Delta magnitude for 15-20 delta strike should be <= 0.25 (typically 0.15 - 0.20)
-        self.assertLessEqual(abs(short_leg.delta), 0.25)
-        self.assertGreaterEqual(abs(short_leg.delta), 0.05)
+        # Delta magnitude for calibrated 25-30 delta credit spread strike
+        self.assertLessEqual(abs(short_leg.delta), 0.32)
+        self.assertGreaterEqual(abs(short_leg.delta), 0.20)
 
     def test_vix_panic_filter(self):
         """Verify strategy selection response during high VIX / VIX panic scenarios."""

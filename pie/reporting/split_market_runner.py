@@ -41,27 +41,29 @@ ALL_SYMBOLS = US_SYMBOLS + INDIAN_SYMBOLS
 
 
 def is_indian_market_open(now_utc: datetime | None = None) -> bool:
-    """Check if Indian NSE/BSE markets are currently open (09:15 to 15:30 IST / Mon-Fri)."""
+    """Check if Indian NSE/BSE markets are currently open (09:15 to 15:45 IST / Mon-Fri)."""
+    from zoneinfo import ZoneInfo
+
     if now_utc is None:
         now_utc = datetime.now(UTC)
-    # Mon=0, Sun=6
-    if now_utc.weekday() >= 5:
+    ist = now_utc.astimezone(ZoneInfo("Asia/Kolkata"))
+    if ist.weekday() >= 5:
         return False
-    # IST = UTC + 5:30
-    ist_minutes = now_utc.hour * 60 + now_utc.minute + 330
-    # 09:15 IST = 555 mins, 15:30 IST = 930 mins (plus 15‑min buffer)
+    ist_minutes = ist.hour * 60 + ist.minute
     return 555 <= ist_minutes <= 945
 
 
 def is_us_market_open(now_utc: datetime | None = None) -> bool:
-    """Check if US NYSE/NASDAQ markets are currently open (09:30 to 16:00 EST / 13:30 to 20:00 UTC / Mon-Fri)."""
+    """Check if US NYSE/NASDAQ markets are open (09:30 to 16:00 ET, DST-aware / Mon-Fri)."""
+    from zoneinfo import ZoneInfo
+
     if now_utc is None:
         now_utc = datetime.now(UTC)
-    if now_utc.weekday() >= 5:
+    et = now_utc.astimezone(ZoneInfo("America/New_York"))
+    if et.weekday() >= 5:
         return False
-    utc_minutes = now_utc.hour * 60 + now_utc.minute
-    # 13:30 UTC = 810 mins, 20:00 UTC = 1200 mins
-    return 810 <= utc_minutes <= 1200
+    et_minutes = et.hour * 60 + et.minute
+    return 570 <= et_minutes <= 960
 
 
 def _has_expired_legs(legs_text: str, today: date) -> bool:
@@ -102,30 +104,38 @@ def generate_market_readme(market_type: str = "india", docs_dir: Path = Path("do
 
                 # Extract cash swing trade entry if available
                 if cash_setup and price > 0:
-                    # Look up persistent state tracking for original entry price and start date
-                    state_file = Path("state") / f"{sym.replace('^', '').replace('/', '_')}.json"
+                    # Dedicated state/cash/ store avoids schema collisions with SignalStateManager
+                    safe_cash_key = sym.replace("^", "").replace("/", "_")
+                    cash_state_file = Path("state/cash") / f"{safe_cash_key}.json"
+                    legacy_state_file = Path("state") / f"{safe_cash_key}.json"
                     saved_state = {}
-                    if state_file.exists():
-                        try:
-                            saved_state = json.loads(state_file.read_text(encoding="utf-8"))
-                        except Exception:
-                            pass
+                    for cand_file in (cash_state_file, legacy_state_file):
+                        if cand_file.exists():
+                            try:
+                                loaded = json.loads(cand_file.read_text(encoding="utf-8"))
+                                if isinstance(loaded, dict) and "cash_entry" in loaded:
+                                    saved_state = {
+                                        "cash_entry": loaded["cash_entry"],
+                                        "cash_direction": loaded.get("cash_direction"),
+                                    }
+                                    break
+                            except Exception:
+                                pass
 
                     # Prefer overall trend_score for cash swing trade conviction
                     score_val = float(data.get("trend_score", data.get("fit_score", 0.0))) * 10.0 if float(data.get("trend_score", 0.0)) > 0 else float(data.get("fit_score", 0.0))
                     c_direction = cash_setup.get("direction", "Long / Buy")
-                    
+
                     # If this symbol had an active ongoing trade, preserve original entry
                     orig_entry = saved_state.get("cash_entry")
                     if orig_entry and float(orig_entry) > 0:
                         c_entry = float(orig_entry)
                     else:
                         c_entry = float(cash_setup.get("entry", price))
-                        # Persist entry price so subsequent runs track ongoing performance
                         saved_state["cash_entry"] = c_entry
                         saved_state["cash_direction"] = c_direction
-                        state_file.parent.mkdir(parents=True, exist_ok=True)
-                        state_file.write_text(json.dumps(saved_state, indent=2), encoding="utf-8")
+                        cash_state_file.parent.mkdir(parents=True, exist_ok=True)
+                        cash_state_file.write_text(json.dumps(saved_state, indent=2), encoding="utf-8")
 
                     c_sl = float(cash_setup.get("stop_loss", c_entry * 0.95))
                     c_t1 = float(cash_setup.get("target_1", c_entry * 1.15))
@@ -341,7 +351,7 @@ def generate_market_readme(market_type: str = "india", docs_dir: Path = Path("do
                                 if dyn_trade and dyn_trade.legs:
                                     exp_str = dyn_trade.expiration.strftime("%d-%b-%Y")
                                     raw_legs = " / ".join([
-                                        f"{'Buy' if (leg.action.value if hasattr(leg.action, 'value') else str(leg.action)).upper() in {'BUY','LONG'} else 'Sell'} 1x {p_sym} {exp_str} {int(leg.strike)} {'Call' if (leg.right.value if hasattr(leg.right, 'value') else str(leg.right)).upper() in {'CALL','CE','C'} else 'Put'}"
+                                        f"{'Buy' if (leg.action.value if hasattr(leg.action, 'value') else str(leg.action)).upper() in {'BUY','LONG'} else 'Sell'} 1x {p_sym} {exp_str} {int(leg.strike) if float(leg.strike).is_integer() else f'{leg.strike:.1f}'} {'Call' if (leg.right.value if hasattr(leg.right, 'value') else str(leg.right)).upper() in {'CALL','CE','C'} else 'Put'}"
                                         for leg in dyn_trade.legs
                                     ])
                                     trade_str = format_short_indian_strategy(raw_legs)
@@ -357,7 +367,7 @@ def generate_market_readme(market_type: str = "india", docs_dir: Path = Path("do
 ## 📈 Part 2: Cash Market (Equity Swing Calls with Entry, Targets & Stop Loss)
 
 | Rank | Symbol | Price | Regime | Score / 10 | Action | Entry | Stop Loss | Target 1 | Target 2 | R:R | Position Status |
-| :---: | :--- | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
+| :---: | :--- | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 """
 
     if not cash_entries:

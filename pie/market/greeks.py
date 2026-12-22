@@ -90,6 +90,34 @@ def calculate_option_price(
     return round(max(0.0, price), 4)
 
 
+def calculate_itm_probability(
+    spot: float,
+    strike: float,
+    dte: int,
+    volatility: float,
+    is_call: bool = True,
+    risk_free_rate: float = 0.05,
+    dividend_yield: float = 0.0,
+) -> float:
+    """Calculate Black-Scholes-Merton risk-neutral probability of expiring ITM (``N(d2)`` / ``N(-d2)``)."""
+    if spot <= 0.0 or strike <= 0.0:
+        raise ValueError(f"spot ({spot}) and strike ({strike}) must be positive.")
+    if volatility <= 0.0:
+        raise ValueError(f"volatility ({volatility}) must be positive (decimal, e.g. 0.20).")
+    if dte < 0:
+        raise ValueError(f"dte ({dte}) must be non-negative.")
+    if dte == 0:
+        if is_call:
+            return 1.0 if spot > strike else (0.5 if spot == strike else 0.0)
+        return 1.0 if spot < strike else (0.5 if spot == strike else 0.0)
+
+    t = dte / 365.0
+    sqrt_t = math.sqrt(t)
+    d1 = (math.log(spot / strike) + (risk_free_rate - dividend_yield + 0.5 * volatility * volatility) * t) / (volatility * sqrt_t)
+    d2 = d1 - volatility * sqrt_t
+    return round(_norm_cdf(d2) if is_call else _norm_cdf(-d2), 4)
+
+
 def calculate_greeks(
     spot: float,
     strike: float,

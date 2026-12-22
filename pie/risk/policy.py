@@ -51,6 +51,7 @@ class RiskPolicy(DomainModel):
     max_trade_loss_pct_elevated: float = Field(default=1.5, gt=0.0, le=10.0)
     max_trade_loss_pct_stress: float = Field(default=1.0, gt=0.0, le=10.0)
     min_short_gamma_entry_dte: int = Field(default=21, ge=0)
+    min_credit_to_width_ratio: float = Field(default=0.25, gt=0.0, lt=1.0)
     max_open_positions_normal: int = Field(default=8, ge=1)
     max_open_positions_elevated: int = Field(default=5, ge=1)
     max_open_positions_stress: int = Field(default=3, ge=1)
@@ -203,9 +204,30 @@ def evaluate_trade_risk(
             f"Short-gamma entry DTE ({dte}) is below minimum {cfg.min_short_gamma_entry_dte} DTE."
         )
 
-    # 4. Kelly zero-edge warning / rejection
+    # 3b. Minimum credit-to-width ratio for defined-risk short-premium spreads
+    if trade.strategy in {
+        StrategyType.CREDIT_SPREAD,
+        StrategyType.IRON_CONDOR,
+        StrategyType.IRON_BUTTERFLY,
+        StrategyType.NIFTY_MEAN_REVERSION,
+    }:
+        cw = trade.credit_to_width_ratio
+        if cw is None or cw < cfg.min_credit_to_width_ratio:
+            cw_txt = f"{cw:.3f}" if cw is not None else "unavailable"
+            breaches.append(
+                f"Credit-to-width ratio ({cw_txt}) is below minimum {cfg.min_credit_to_width_ratio:.2f}."
+            )
+
+    # 4. Kelly zero-edge check (honest breakeven context; never force positive sizing)
     if trade.kelly_sizing is not None and trade.kelly_sizing.recommended_allocation_pct <= 0.0:
-        breaches.append("Position sizing returned 0% allocation (no positive edge or exceeds risk cap).")
+        be_txt = (
+            f" (breakeven WR {trade.breakeven_win_rate:.1f}% vs est POP {trade.probability_of_profit:.1f}%)"
+            if trade.breakeven_win_rate is not None
+            else ""
+        )
+        breaches.append(
+            f"Position sizing returned 0% allocation: no positive edge under current assumptions{be_txt}."
+        )
 
     # 5. Portfolio-level book isolation & hard limits
     if portfolio is not None:

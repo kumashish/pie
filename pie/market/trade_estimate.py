@@ -12,6 +12,7 @@ from pie.market.backtest.engine import run_walk_forward_backtest
 from pie.market.greeks import (
     OptionGreeks,
     calculate_greeks,
+    calculate_itm_probability,
     calculate_option_price,
     default_risk_free_rate,
 )
@@ -186,10 +187,147 @@ class EstimatedTrade(DomainModel):
     vol_skew_25d: float | None = None
     backtest_sharpe: float | None = None
     risk_free_rate: float = 0.05
+    credit_to_width_ratio: float | None = None
+    breakeven_win_rate: float | None = None
+    actual_wing_width: float | None = None
     payoff_points: tuple[dict[str, float], ...] = ()
     take_profit_rule: str = "50% Max Profit"
     stop_loss_rule: str = "100% Credit Loss (1:1 Risk Limit) or EMA20 Breach"
     target_dte_window: str = "30-60 DTE"
+
+
+CREDIT_SPREAD_TARGET_DELTA = 0.28
+IRON_CONDOR_TARGET_DELTA = 0.18
+
+
+def _find_delta_strike(
+    spot_price: float,
+    days_to_expiry: int,
+    volatility: float,
+    risk_free_rate: float,
+    is_call: bool,
+    target_abs_delta: float,
+    increment: float,
+    max_steps: int = 50,
+    use_itm_probability: bool = False,
+) -> float:
+    """Find the listed strike (multiple of ``increment``) closest to target delta or ``N(d2)``.
+
+    For high-volatility call credit spreads, targeting ``N(d2)`` (digital ITM probability)
+    avoids the ``N(d1) - N(d2)`` skewness gap where credit/width collapses below 0.25.
+    """
+    atm = _round_to_increment(spot_price, increment)
+    best_strike = atm
+    best_diff = float("inf")
+    for step in range(0, max_steps + 1):
+        strike = _round_to_increment(
+            atm + step * increment if is_call else atm - step * increment,
+            increment,
+        )
+        if strike <= 0.0:
+            break
+        if use_itm_probability:
+            metric = calculate_itm_probability(
+                spot_price,
+                strike,
+                days_to_expiry,
+                volatility,
+                is_call=is_call,
+                risk_free_rate=risk_free_rate,
+            )
+        else:
+            metric = abs(
+                calculate_greeks(
+                    spot_price,
+                    strike,
+                    days_to_expiry,
+                    volatility,
+                    is_call=is_call,
+                    risk_free_rate=risk_free_rate,
+                ).delta
+            )
+        diff = abs(metric - target_abs_delta)
+        if diff < best_diff:
+            best_diff = diff
+            best_strike = strike
+        elif step > 1 and metric < target_abs_delta:
+            break
+    return best_strike
+
+
+def _calibrate_credit_wing(
+    spot_price: float,
+    days_to_expiry: int,
+    volatility: float,
+    risk_free_rate: float,
+    increment: float,
+    initial_wing: float,
+    is_iron_condor: bool,
+    *,
+    p_short: float | None = None,
+    c_short: float | None = None,
+    min_credit_to_width: float = 0.25,
+) -> float:
+    """Narrow the protective wing step-by-step until ``credit/width >= min_credit_to_width``.
+
+    Never moves the short leg closer to spot — only tightens the long wing down
+    to ``1 * increment`` so risk decreases while capital efficiency improves.
+    """
+    wing = max(increment, _round_to_increment(initial_wing, increment))
+    while wing >= increment:
+        credit = 0.0
+        if p_short is not None:
+            p_long = max(increment, _round_to_increment(p_short - wing, increment))
+            eff_w = p_short - p_long
+            if eff_w > 0:
+                credit += calculate_option_price(
+                    spot_price, p_short, days_to_expiry, volatility, False, risk_free_rate
+                ) - calculate_option_price(
+                    spot_price, p_long, days_to_expiry, volatility, False, risk_free_rate
+                )
+        if c_short is not None:
+            c_long = _round_to_increment(c_short + wing, increment)
+            eff_w = c_long - c_short
+            if eff_w > 0:
+                credit += calculate_option_price(
+                    spot_price, c_short, days_to_expiry, volatility, True, risk_free_rate
+                ) - calculate_option_price(
+                    spot_price, c_long, days_to_expiry, volatility, True, risk_free_rate
+                )
+        if wing > 0 and (credit / wing) >= min_credit_to_width:
+            return wing
+        if not is_iron_condor and wing <= increment:
+            break
+        if wing <= increment:
+            break
+        wing = max(increment, _round_to_increment(wing - increment, increment))
+    return wing
+
+
+def _compute_actual_wing_width(strategy: StrategyType, legs: tuple[TradeLeg, ...]) -> float | None:
+    """Compute exact max single-side wing width from built option legs."""
+    puts = sorted(leg.strike for leg in legs if leg.right == OptionRight.PUT)
+    calls = sorted(leg.strike for leg in legs if leg.right == OptionRight.CALL)
+    if strategy == StrategyType.IRON_CONDOR and len(puts) == 2 and len(calls) == 2:
+        return round(max(puts[1] - puts[0], calls[1] - calls[0]), 2)
+    if strategy == StrategyType.IRON_BUTTERFLY and len(puts) == 2 and len(calls) == 2:
+        return round(max(puts[1] - puts[0], calls[1] - calls[0]), 2)
+    if strategy == StrategyType.CREDIT_SPREAD:
+        if len(puts) == 2:
+            return round(puts[1] - puts[0], 2)
+        if len(calls) == 2:
+            return round(calls[1] - calls[0], 2)
+    if strategy == StrategyType.JADE_LIZARD and len(calls) == 2:
+        return round(calls[1] - calls[0], 2)
+    if strategy == StrategyType.BROKEN_WING_BUTTERFLY:
+        strikes = sorted(set(puts if len(puts) >= 3 else calls))
+        if len(strikes) == 3:
+            w1 = strikes[1] - strikes[0]
+            w2 = strikes[2] - strikes[1]
+            return round(abs(w2 - w1), 2) if w1 != w2 else round(w1, 2)
+    if strategy == StrategyType.NIFTY_MEAN_REVERSION and len(puts) == 2:
+        return round(puts[1] - puts[0], 2)
+    return None
 
 
 def estimate_trade(
@@ -207,6 +345,7 @@ def estimate_trade(
     pct_b: float | None = None,
     historical_returns: list[float] | tuple[float, ...] | None = None,
     allow_nifty_weekly: bool = False,
+    target_short_delta: float | None = None,
 ) -> EstimatedTrade | None:
     """Estimate an option or cash trade from spot/VIX inputs using Black-Scholes pricing."""
     if recommendation.strategy == StrategyType.NO_TRADE:
@@ -229,13 +368,17 @@ def estimate_trade(
     atm_strike = _round_to_increment(spot_price, increment)
     width = max(increment, _round_to_increment(expected_move * 0.75, increment))
     rfr = default_risk_free_rate(symbol)
+    vol = max(0.05, annualized_vix / 100.0)
 
-    # Standardized 15-20 Delta short leg selection (~1.5 ATR / ~1.0 expected move OTM)
+    # Standardized 15-20 Delta short leg distance (used by non-delta-targeted strategies)
     short_dist = max(_round_to_increment(expected_move, increment), _round_to_increment(1.5 * atr14, increment)) if (atr14 is not None and atr14 > 0) else _round_to_increment(expected_move, increment)
     short_dist = max(increment, short_dist)
 
-    # ATR-calibrated wing width to prevent over-leveraged wide wings
-    credit_wing_width = max(increment, _round_to_increment(atr14, increment)) if (atr14 is not None and atr14 > 0) else max(increment, _round_to_increment(expected_move * 0.5, increment))
+    # ATR-calibrated wing width (capped cleanly so credit/width stays healthy)
+    credit_wing_width = max(increment, _round_to_increment(atr14, increment)) if (atr14 is not None and atr14 > 0) else max(increment, _round_to_increment(expected_move * 0.35, increment))
+    # For coarse-increment instruments, clamp default credit wing to <= 2x increment unless ATR asks for 1x
+    if atr14 is None or atr14 <= 0:
+        credit_wing_width = min(credit_wing_width, max(increment, 2.0 * increment))
 
     if recommendation.strategy == StrategyType.CALL_DEBIT_SPREAD:
         legs = (
@@ -278,10 +421,31 @@ def estimate_trade(
         )
 
     elif recommendation.strategy == StrategyType.IRON_CONDOR:
-        p_short = _round_to_increment(spot_price - short_dist, increment)
-        p_long = _round_to_increment(p_short - max(increment, credit_wing_width), increment)
-        c_short = _round_to_increment(spot_price + short_dist, increment)
-        c_long = _round_to_increment(c_short + max(increment, credit_wing_width), increment)
+        ic_delta = target_short_delta if target_short_delta is not None else IRON_CONDOR_TARGET_DELTA
+        p_short = _find_delta_strike(spot_price, days_to_expiry, vol, rfr, False, ic_delta, increment)
+        c_short = _find_delta_strike(spot_price, days_to_expiry, vol, rfr, True, ic_delta, increment)
+        # Guarantee strictly OTM short strikes and minimum ATR separation when provided
+        if p_short >= atm_strike:
+            p_short = max(increment, atm_strike - increment)
+        if c_short <= atm_strike:
+            c_short = atm_strike + increment
+        ic_wing = _calibrate_credit_wing(
+            spot_price,
+            days_to_expiry,
+            vol,
+            rfr,
+            increment,
+            max(increment, credit_wing_width),
+            is_iron_condor=True,
+            p_short=p_short,
+            c_short=c_short,
+        )
+        p_long = max(increment, _round_to_increment(p_short - ic_wing, increment))
+        c_long = _round_to_increment(c_short + ic_wing, increment)
+        if p_long >= p_short:
+            p_long = max(increment, p_short - increment)
+        if c_long <= c_short:
+            c_long = c_short + increment
         legs = (
             TradeLeg(action="buy", right=OptionRight.PUT, strike=p_long),
             TradeLeg(action="sell", right=OptionRight.PUT, strike=p_short),
@@ -489,17 +653,60 @@ def estimate_trade(
         )
 
     else:  # StrategyType.CREDIT_SPREAD
-        is_bearish = ("bearish" in recommendation.rationale.lower()) or (ema20 is not None and ema50 is not None and ema20 < ema50 and "bullish" not in recommendation.rationale.lower())
+        cs_delta = target_short_delta if target_short_delta is not None else CREDIT_SPREAD_TARGET_DELTA
+        is_bearish = (
+            ("bearish" in recommendation.rationale.lower() and "bullish" not in recommendation.rationale.lower())
+            or (trend_score is not None and trend_score < 5.0 and "bullish" not in recommendation.rationale.lower())
+            or (ema20 is not None and ema50 is not None and ema20 < ema50 and "bullish" not in recommendation.rationale.lower())
+        )
         if is_bearish:
-            c_short = _round_to_increment(spot_price + short_dist, increment)
-            c_long = _round_to_increment(c_short + credit_wing_width, increment)
+            # High-vol call spreads target N(d2) ITM probability so c/w tracks target credit properly
+            c_short = _find_delta_strike(
+                spot_price,
+                days_to_expiry,
+                vol,
+                rfr,
+                True,
+                cs_delta,
+                increment,
+                use_itm_probability=(vol >= 0.30),
+            )
+            if c_short <= atm_strike:
+                c_short = atm_strike + increment
+            cs_wing = _calibrate_credit_wing(
+                spot_price,
+                days_to_expiry,
+                vol,
+                rfr,
+                increment,
+                max(increment, credit_wing_width),
+                is_iron_condor=False,
+                c_short=c_short,
+            )
+            c_long = _round_to_increment(c_short + cs_wing, increment)
+            if c_long <= c_short:
+                c_long = c_short + increment
             legs = (
                 TradeLeg(action="sell", right=OptionRight.CALL, strike=c_short),
                 TradeLeg(action="buy", right=OptionRight.CALL, strike=c_long),
             )
         else:
-            p_short = _round_to_increment(spot_price - short_dist, increment)
-            p_long = _round_to_increment(p_short - credit_wing_width, increment)
+            p_short = _find_delta_strike(spot_price, days_to_expiry, vol, rfr, False, cs_delta, increment)
+            if p_short >= atm_strike:
+                p_short = max(increment, atm_strike - increment)
+            cs_wing = _calibrate_credit_wing(
+                spot_price,
+                days_to_expiry,
+                vol,
+                rfr,
+                increment,
+                max(increment, credit_wing_width),
+                is_iron_condor=False,
+                p_short=p_short,
+            )
+            p_long = max(increment, _round_to_increment(p_short - cs_wing, increment))
+            if p_long >= p_short:
+                p_long = max(increment, p_short - increment)
             legs = (
                 TradeLeg(action="sell", right=OptionRight.PUT, strike=p_short),
                 TradeLeg(action="buy", right=OptionRight.PUT, strike=p_long),
@@ -560,14 +767,19 @@ def estimate_trade(
     net_theta = round(sum(greeks_list[i].theta * _leg_sign(i, leg) for i, leg in enumerate(legs)), 3)
     net_vega = round(sum(greeks_list[i].vega * _leg_sign(i, leg) for i, leg in enumerate(legs)), 3)
 
-    # Calculate Capital at Risk, Return on Capital (ROC %), and Stop/Target Levels
+    # Calculate Capital at Risk, Credit/Width, Breakeven Win Rate, ROC %, and Stop/Target Levels
     payout_ratio: float | None = None
+    credit_to_width_ratio: float | None = None
+    breakeven_win_rate: float | None = None
+    actual_wing_width = _compute_actual_wing_width(recommendation.strategy, legs_with_greeks)
     if recommendation.strategy in (StrategyType.CALL_DEBIT_SPREAD, StrategyType.PUT_DEBIT_SPREAD):
         debit = max(0.01, net_premium)
         margin_req = round(debit, 2)
         max_gain = max(0.0, width - debit)
         roc_pct = round((max_gain / debit) * 100.0, 1)
         payout_ratio = round(max_gain / debit, 3) if max_gain > 0 else 0.01
+        actual_wing_width = round(width, 2)
+        breakeven_win_rate = round((debit / width) * 100.0, 1) if width > 0 else None
         if recommendation.strategy == StrategyType.CALL_DEBIT_SPREAD:
             stop_loss = round(spot_price * 0.98, 2)
             take_profit = round(atm_strike + width, 2)
@@ -589,11 +801,13 @@ def estimate_trade(
         margin_req = round(risk, 2)
         roc_pct = round((reward / spot_price) * 100.0, 1)
         payout_ratio = round(reward / risk, 3)
+        breakeven_win_rate = round((risk / (risk + reward)) * 100.0, 1) if (risk + reward) > 0 else None
     else:
-        spread_width = credit_wing_width
-        if recommendation.strategy == StrategyType.BROKEN_WING_BUTTERFLY:
-            spread_width = credit_wing_width
+        spread_width = actual_wing_width if (actual_wing_width is not None and actual_wing_width > 0) else credit_wing_width
         est_credit = max(0.0, -net_premium)
+        if actual_wing_width is not None and actual_wing_width > 0 and est_credit > 0:
+            credit_to_width_ratio = round(est_credit / actual_wing_width, 4)
+            breakeven_win_rate = round(max(0.0, (1.0 - credit_to_width_ratio) * 100.0), 1)
         if est_credit > 0 and spread_width > est_credit:
             margin_req = round(spread_width - est_credit, 2)
             roc_pct = round((est_credit / margin_req) * 100.0, 1)
@@ -672,6 +886,9 @@ def estimate_trade(
         vol_skew_25d=vol_skew_25d,
         backtest_sharpe=bt_sharpe,
         risk_free_rate=rfr,
+        credit_to_width_ratio=credit_to_width_ratio,
+        breakeven_win_rate=breakeven_win_rate,
+        actual_wing_width=actual_wing_width,
         payoff_points=payoff_pts,
         take_profit_rule=(
             "25% Max Profit (Iron Fly Target)"

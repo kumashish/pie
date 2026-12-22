@@ -100,9 +100,11 @@ def update_root_readme(docs_dir: Path = Path("docs/data"), readme_path: Path = P
 
     if snapshot_list and readme_path.exists():
         try:
+            from pie.reporting.snapshot import upsert_snapshot_entry
             snapshot_path = Path("reports/market/snapshot.json")
             snapshot_path.parent.mkdir(parents=True, exist_ok=True)
-            snapshot_path.write_text(json.dumps(snapshot_list, indent=2), encoding="utf-8")
+            for row in snapshot_list:
+                upsert_snapshot_entry(snapshot_path, row)
             market_rows = load_market_data_from_json(snapshot_path)
             update_readme_snapshot(readme_path, market_rows)
             print(f"[recos] Successfully synchronized root README.md with {len(snapshot_list)} market snapshots!")

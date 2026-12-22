@@ -14,7 +14,7 @@
 | SUNPHARMA.NS | Oct 01, 22:24 IST | 🔴 Put Debit Spread | 5.8/10    | Buy SUNPHARMA 24-Nov-2026 1800 Put /  Sell SUNPHARMA 24-Nov-2026 1700 Put | 🔴 Exit (Regime Shift) (Oct 01, 22:24 IST) |
 | NESTLEIND.NS | Oct 01, 22:24 IST | 🟡 Credit Spread   | 5.6/10    | Sell NESTLEIND 24-Nov-2026 1350 Call /  Buy NESTLEIND 24-Nov-2026 1400 Call | 🔴 Exit (Regime Shift) (Oct 01, 22:24 IST) |
 | GRASIM.NS | Oct 01, 22:24 IST | 🟡 Credit Spread   | 5.5/10    | Sell GRASIM 24-Nov-2026 3050 Call /  Buy GRASIM 24-Nov-2026 3150 Call | 🔴 Exit (Regime Shift) (Oct 01, 22:24 IST) |
-| BAJAJ-AUTO.NS | Oct 01, 22:24 IST | 🟡 Credit Spread   | 5.5/10    | Sell BAJAJ-AUTO 24-Nov-2026 10500 Call /  Buy BAJAJ-AUTO 24-Nov-2026 10500 Call | 🔴 Exit (Regime Shift) (Oct 01, 22:24 IST) |
+| BAJAJ-AUTO.NS | Oct 01, 22:24 IST | 🟡 Credit Spread   | 5.5/10    | [INVALID LEG RECORD: identical 10500/10500 Call strikes] | 🔴 Exit (Regime Shift) (Oct 01, 22:24 IST) |
 | INDUSINDBK.NS | Oct 01, 22:27 IST | 🔴 Put Debit Spread | 5.4/10    | Buy INDUSINDBK 24-Nov-2026 885 Put /  Sell INDUSINDBK 24-Nov-2026 840 Put | 🔴 Exit (Regime Shift) (Oct 01, 22:27 IST) |
 | EICHERMOT.NS | Oct 01, 22:24 IST | 🔴 Put Debit Spread | 5.3/10    | Buy EICHERMOT 24-Nov-2026 6900 Put /  Sell EICHERMOT 24-Nov-2026 6600 Put | 🔴 Exit (Regime Shift) (Oct 01, 22:24 IST) |
 | BAJFINANCE.NS | Oct 01, 22:24 IST | 🔴 Put Debit Spread | 5.2/10    | Buy BAJFINANCE 24-Nov-2026 950 Put /  Sell BAJFINANCE 24-Nov-2026 905 Put | 🔴 Exit (Regime Shift) (Oct 01, 22:24 IST) |

@@ -207,12 +207,18 @@ def analyze_symbol(symbol: str, *, include_mtf_sma: bool = True) -> dict[str, An
     _rsi14_val = float(indicators[_rsi_key].value) if _rsi_key and indicators[_rsi_key].value is not None else None
     _pct_b_val = float(indicators[_bb_key].value) if _bb_key and indicators[_bb_key].value is not None else None
 
+    # Resolve single-stock realized HV30 floor for option pricing (macro VIX stays for panic filter)
+    from pie.market.vix import resolve_effective_volatility
+    pricing_vol, pricing_vol_source = resolve_effective_volatility(
+        sym_upper, history, annualized_vix, vix_source
+    )
+
     trade_est = estimate_trade(
         symbol=sym_upper,
         spot_price=float(snapshot.last_price),
-        annualized_vix=annualized_vix,
+        annualized_vix=pricing_vol,
         recommendation=recommendation,
-        vix_source=vix_source,
+        vix_source=pricing_vol_source,
         atr14=_atr14_val,
         ema20=_ema20_val,
         ema50=_ema50_val,
@@ -366,6 +372,8 @@ def analyze_symbol(symbol: str, *, include_mtf_sma: bool = True) -> dict[str, An
         "confidence_percentage": round(trend_analysis.trend_score.value * 10.0, 1),
         "vix": round(annualized_vix, 2),
         "vix_source": vix_source,
+        "pricing_volatility": round(pricing_vol, 2),
+        "pricing_volatility_source": pricing_vol_source,
         "data_source": "cache" if used_cached_daily else "live",
         "risk_gate": {
             "approved": risk_check.approved,
@@ -398,6 +406,9 @@ def analyze_symbol(symbol: str, *, include_mtf_sma: bool = True) -> dict[str, An
             "net_theta": trade_est.net_theta,
             "net_vega": trade_est.net_vega,
             "net_premium": trade_est.net_premium,
+            "credit_to_width_ratio": trade_est.credit_to_width_ratio,
+            "breakeven_win_rate": trade_est.breakeven_win_rate,
+            "actual_wing_width": trade_est.actual_wing_width,
             "probability_of_profit": trade_est.probability_of_profit,
             "var_95": trade_est.var_95,
             "cvar_95": trade_est.cvar_95,

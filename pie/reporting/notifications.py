@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any, Optional
 
 DEFAULT_MAX_TELEGRAM_MESSAGES = 3
-DEFAULT_ALERT_QUEUE_PATH = Path("state/pending_alerts.json")
+DEFAULT_ALERT_QUEUE_PATH = Path("state/alerts/pending_alerts.json")
 
 
 class NotificationDispatcher:

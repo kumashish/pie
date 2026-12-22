@@ -170,17 +170,21 @@ def score_all_strategies(
     bb_upper_uptrend_penalty = 35.0 if (trend_val >= 6.0 and pct_b is not None and pct_b >= 0.95) else 0.0
 
     # Module 13: Hidden Markov Model (HMM) Regime Transition State Confluence
-    hmm_bull = analysis.indicator_values.get("HMM_BULL_PROB", 0.33)
-    hmm_bear = analysis.indicator_values.get("HMM_BEAR_PROB", 0.33)
-    hmm_neutral = analysis.indicator_values.get("HMM_NEUTRAL_PROB", 0.34)
+    # Skip silently when HMM probabilities are None / unavailable (never invent 0.33!)
+    _hmm_b = analysis.indicator_values.get("HMM_BULL_PROB")
+    _hmm_r = analysis.indicator_values.get("HMM_BEAR_PROB")
+    _hmm_n = analysis.indicator_values.get("HMM_NEUTRAL_PROB")
+    hmm_bull = _hmm_b if isinstance(_hmm_b, (int, float)) else None
+    hmm_bear = _hmm_r if isinstance(_hmm_r, (int, float)) else None
+    hmm_neutral = _hmm_n if isinstance(_hmm_n, (int, float)) else None
 
-    hmm_bull_bonus = min(10.0, max(0.0, (hmm_bull - 0.40) * 20.0)) if hmm_bull > 0.40 else 0.0
-    hmm_bear_bonus = min(10.0, max(0.0, (hmm_bear - 0.40) * 20.0)) if hmm_bear > 0.40 else 0.0
-    hmm_neutral_bonus = min(10.0, max(0.0, (hmm_neutral - 0.40) * 20.0)) if hmm_neutral > 0.40 else 0.0
+    hmm_bull_bonus = min(10.0, max(0.0, (hmm_bull - 0.40) * 20.0)) if (hmm_bull is not None and hmm_bull > 0.40) else 0.0
+    hmm_bear_bonus = min(10.0, max(0.0, (hmm_bear - 0.40) * 20.0)) if (hmm_bear is not None and hmm_bear > 0.40) else 0.0
+    hmm_neutral_bonus = min(10.0, max(0.0, (hmm_neutral - 0.40) * 20.0)) if (hmm_neutral is not None and hmm_neutral > 0.40) else 0.0
 
     # HMM Disagreement Penalties (if HMM conflicts with classical trend regime)
-    hmm_bull_disagreement_pen = 15.0 if (trend_val >= 6.5 and hmm_bear >= 0.45) else 0.0
-    hmm_bear_disagreement_pen = 15.0 if (trend_val <= 3.5 and hmm_bull >= 0.45) else 0.0
+    hmm_bull_disagreement_pen = 15.0 if (trend_val >= 6.5 and hmm_bear is not None and hmm_bear >= 0.45) else 0.0
+    hmm_bear_disagreement_pen = 15.0 if (trend_val <= 3.5 and hmm_bull is not None and hmm_bull >= 0.45) else 0.0
 
     # Sub-metrics
     bullishness = (trend_val / 10.0) * 100.0 if trend_val >= 5.0 else max(0.0, (trend_val - 2.0) * 20.0)

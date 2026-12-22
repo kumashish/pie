@@ -330,7 +330,7 @@ def test_exit_alert_bypasses_score_filter_and_preserves_queue_on_failure(tmp_pat
     low_score_exit = {"symbol": "SPY", "fit_score": 2.0, "signal": "⚠️ Stop Loss", "is_exit": True}
     assert disp.queue_high_conviction_alert(low_score_exit, queue_path=q, is_exit=True) is True
     # Force HTTP failure and verify queue is NOT deleted
-    disp._http_post = lambda _url, _data: False  # type: ignore[method-assign]
+    disp._http_post = lambda _url, _data: False  # type: ignore[method-assign,assignment]
     disp.flush_queued_alerts(queue_path=q, max_messages=1)
     assert q.exists() is True
 
@@ -379,3 +379,162 @@ def test_stateful_backtester_on_nifty50_csv() -> None:
     assert len(oos_rep.trades) > 10
     assert is_rep.maximum_drawdown_percent < 0.0
     assert oos_rep.maximum_drawdown_percent < 0.0
+
+
+# --- Delta-Targeted Calibration & Credit/Width Risk Gate ---
+
+def test_iron_condor_delta_calibrated_credit_to_width() -> None:
+    trade = estimate_trade(
+        "SPY",
+        717.08,
+        18.0,
+        _rec(StrategyType.IRON_CONDOR, score=80.0),
+        "live",
+        as_of=date(2026, 7, 24),
+    )
+    assert trade is not None
+    assert trade.actual_wing_width is not None and trade.actual_wing_width > 0
+    assert trade.credit_to_width_ratio is not None and trade.credit_to_width_ratio >= 0.25
+    assert trade.breakeven_win_rate is not None and 50.0 <= trade.breakeven_win_rate <= 75.0
+    shorts = [leg for leg in trade.legs if leg.action == "sell"]
+    assert all(leg.delta is not None and 0.12 <= abs(leg.delta) <= 0.24 for leg in shorts)
+
+
+def test_credit_spread_delta_calibrated_and_cw_gate_blocks_low_credit() -> None:
+    trade = estimate_trade(
+        "^NSEI",
+        24865.70,
+        15.0,
+        _rec(StrategyType.CREDIT_SPREAD, rationale="Bullish credit spread", score=80.0),
+        "live",
+        as_of=date(2026, 7, 24),
+    )
+    assert trade is not None
+    assert trade.credit_to_width_ratio is not None and trade.credit_to_width_ratio >= 0.25
+    assert trade.breakeven_win_rate is not None
+
+    # Force a far-OTM 0.12-delta credit spread -> must fail RiskPolicy credit/width gate
+    far_otm = estimate_trade(
+        "^NSEI",
+        24865.70,
+        15.0,
+        _rec(StrategyType.CREDIT_SPREAD, rationale="Bullish credit spread", score=80.0),
+        "live",
+        as_of=date(2026, 7, 24),
+        target_short_delta=0.12,
+    )
+    assert far_otm is not None
+    res = evaluate_trade_risk("^NSEI", far_otm, vix=15.0, as_of=date(2026, 7, 24))
+    assert res.approved is False
+    assert any("Credit-to-width ratio" in b for b in res.breaches)
+
+
+# --- Realized HV30 & Single-Stock Effective Volatility ---
+
+def test_realized_hv30_and_effective_volatility_resolver() -> None:
+    import polars as pl
+    from pie.market.vix import calculate_realized_vix, resolve_effective_volatility
+
+    # High-vol single stock (~4% daily swings -> ~60% annualized HV30)
+    closes = [100.0 * ((1.04 if i % 2 == 0 else 0.96) ** 1) for i in range(45)]
+    df = pl.DataFrame({"close": closes})
+    hv = calculate_realized_vix(df, window=30)
+    assert hv is not None and hv > 30.0
+
+    # Broad ETF keeps index VIX; single stock uses max(index_vix, HV30)
+    etf_vol, etf_src = resolve_effective_volatility("SPY", df, 18.0, "live ^VIX")
+    assert etf_vol == 18.0 and etf_src == "live ^VIX"
+
+    stk_vol, stk_src = resolve_effective_volatility("NVDA", df, 18.0, "live ^VIX")
+    assert stk_vol == hv and "HV30" in stk_src
+
+    # Non-positive / NaN prices do not crash or leak inf into HV30
+    bad_df = pl.DataFrame({"close": [0.0, -5.0, float("nan")] + closes})
+    hv_bad = calculate_realized_vix(bad_df, window=30)
+    assert hv_bad is not None and hv_bad > 0.0
+
+
+# --- N(d2), CBOE VIX Two-Zero-Bid Rule, IVR/IVP, Ledger & Paper Simulator ---
+
+def test_itm_probability_nd2_below_call_delta_high_vol() -> None:
+    from pie.market.greeks import calculate_itm_probability
+
+    g = calculate_greeks(278.17, 315.0, 37, 0.424, is_call=True, risk_free_rate=0.045)
+    p = calculate_itm_probability(278.17, 315.0, 37, 0.424, is_call=True, risk_free_rate=0.045)
+    assert p < g.delta
+
+
+def test_cboe_vix_two_consecutive_zero_bid_truncation_and_interpolation() -> None:
+    from pie.market.vix import OptionContract, calculate_cboe_vix, calculate_vix_rank_and_percentile, interpolate_cboe_vix_30d
+
+    base = [
+        OptionContract(strike=95.0, option_type="put", bid=2.5, ask=2.7),
+        OptionContract(strike=100.0, option_type="put", bid=5.0, ask=5.2),
+        OptionContract(strike=100.0, option_type="call", bid=5.0, ask=5.2),
+        OptionContract(strike=105.0, option_type="call", bid=2.5, ask=2.7),
+    ]
+    polluted = base + [
+        OptionContract(strike=85.0, option_type="put", bid=0.0, ask=0.1),
+        OptionContract(strike=80.0, option_type="put", bid=0.0, ask=0.1),
+        OptionContract(strike=50.0, option_type="put", bid=0.0, ask=10.0),  # deep OTM poison quote
+    ]
+    r_base = calculate_cboe_vix(base, 30 / 365, 0.05)
+    r_poll = calculate_cboe_vix(polluted, 30 / 365, 0.05)
+    assert r_base.valid and r_poll.valid
+    assert r_base.vix == r_poll.vix
+
+    v30 = interpolate_cboe_vix_30d(18.0, 20 / 365, 22.0, 50 / 365)
+    assert v30 is not None and 18.0 < v30 < 22.0
+
+    ivr, ivp = calculate_vix_rank_and_percentile([12.0 + i * 0.5 for i in range(40)], current_vix=22.0)
+    assert ivr is not None and ivp is not None and 0.0 <= ivr <= 100.0
+
+
+def test_portfolio_ledger_and_paper_execution_gate(tmp_path: Path) -> None:
+    from pie.execution.paper import PaperExecutionSimulator
+    from pie.risk.ledger import BookAccount, PortfolioLedger
+
+    ledger = PortfolioLedger(ledger_dir=tmp_path / "ledger")
+    ledger.save_account(
+        BookAccount(
+            book=CurrencyBook.USD,
+            nlv=100_000.0,
+            peak_nlv=100_000.0,
+            cash_available=80_000.0,
+        )
+    )
+    sim = PaperExecutionSimulator(ledger, policy=RiskPolicy())
+
+    # Undefined-risk trade must be blocked by PaperExecutionSimulator
+    naked = estimate_trade("SPY", 500.0, 18.0, _rec(StrategyType.NAKED_CALL), "live", as_of=date(2026, 7, 24))
+    res_block = sim.submit_shadow_trade("SPY", naked, vix=18.0, as_of=date(2026, 7, 24))
+    assert res_block.executed is False
+    assert len(ledger.load_positions(CurrencyBook.USD, open_only=True)) == 0
+
+    # Valid defined-risk credit spread with explicit positive edge passes & records immutably
+    cs = estimate_trade("SPY", 717.08, 18.0, _rec(StrategyType.CREDIT_SPREAD, rationale="Bullish credit spread", score=90.0), "live", as_of=date(2026, 7, 24))
+    assert cs is not None
+    # Override kelly with positive test sizing only for verifying ledger round-trip
+    from pie.market.trade_estimate import KellySizing
+    cs_ok = cs.model_copy(update={
+        "kelly_sizing": KellySizing(
+            win_probability=0.80, payout_ratio=0.38, half_kelly_fraction=0.01,
+            recommended_allocation_pct=1.0, suggested_lots=1, max_risk_amount=1000.0,
+        )
+    })
+    res_ok = sim.submit_shadow_trade("SPY", cs_ok, vix=18.0, sector="ETF", lot_size=100, lots=1, as_of=date(2026, 7, 24))
+    assert res_ok.executed is True
+    assert res_ok.position_id is not None
+    assert len(ledger.load_positions(CurrencyBook.USD, open_only=True)) == 1
+    closed = ledger.record_close(CurrencyBook.USD, res_ok.position_id, exit_reason="50% TP", realized_pnl=120.0)
+    assert closed.status == "closed"
+    assert len(ledger.load_positions(CurrencyBook.USD, open_only=True)) == 0
+
+
+def test_hmm_unavailable_returns_explicit_invalid() -> None:
+    import polars as pl
+    from pie.market.indicators.hmm import calculate_hmm_regime
+
+    res = calculate_hmm_regime(pl.DataFrame({"close": [100.0 + i for i in range(50)]}))
+    assert res["valid"] is False
+    assert res["hmm_bull_prob"] is None

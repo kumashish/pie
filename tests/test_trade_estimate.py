@@ -80,14 +80,14 @@ def test_credit_spread_short_strike_and_atr_wing_width() -> None:
         atr14=5.0,
     )
     assert trade is not None
-    # Short put strike selected around 15-20 Delta (approx 1.5 ATR / 1.0 expected move away)
+    # Short put strike selected around 25-30 Delta (calibrated for credit/width >= 0.25)
     short_leg = [leg for leg in trade.legs if leg.action == "sell"][0]
     long_leg = [leg for leg in trade.legs if leg.action == "buy"][0]
-    assert short_leg.strike <= 500.0 - 7.5  # 1.5 * atr14 = 7.5
+    assert short_leg.strike <= 500.0 - 7.5  # >= 1.5 * atr14 OTM
     # Wing width calibrated to ATR (5.0)
     assert round(abs(short_leg.strike - long_leg.strike), 2) == 5.0
-    # Short leg delta in 15-20 delta range (abs(delta) < 0.25)
-    assert short_leg.delta is not None and abs(short_leg.delta) <= 0.25
+    # Short leg delta in 20-32 delta range
+    assert short_leg.delta is not None and 0.20 <= abs(short_leg.delta) <= 0.32
     assert any("50% max profit" in rule for rule in trade.exit_strategy)
     assert any("21 days to expiry" in rule for rule in trade.exit_strategy)
 

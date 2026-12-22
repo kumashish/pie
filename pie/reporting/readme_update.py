@@ -69,26 +69,6 @@ def calculate_since(
         return f"{date_str}, {time_str} IST", signal_ist
 
 
-def generate_readme_snapshot(
-    market_data: list[dict],
-    current_time: datetime | None = None,
-) -> str:
-    """Generate markdown table rows for README.
-
-    Args:
-        market_data: list of dicts with keys:
-            - symbol: stock symbol (e.g., "^NSEI", "SPY")
-            - market: market name (e.g., "NIFTY 50", "SPY")
-            - last_updated: datetime of last analysis (UTC)
-            - trend: trend emoji and label (e.g., "🟢 Bull")
-            - strategy: strategy name
-            - signal: signal status (e.g., "NEW", "Active", "Hold")
-            - signal_since: datetime when signal started (UTC)
-        current_time: reference time for calculations
-
-    Returns:
-        Markdown table rows as string
-    """
 def format_regime_badge(trend_str: str) -> str:
     """Format market regime with color-coded status badges."""
     clean = trend_str.strip().lower()
@@ -329,7 +309,7 @@ def generate_readme_snapshot(
     table3_other_trades.sort(key=lambda x: float(x.get("fit_score", 0.0)), reverse=True)
     table4_exits.sort(key=lambda x: float(x.get("fit_score", 0.0)), reverse=True)
 
-    header = "| Symbol | Updated | Market Regime | Fit Score | Strategy Structure | Signal Status |\n| :--- | :--- | :--- | :---: | :--- | :--- |"
+    header = "| Symbol | Updated | Strategy | Fit Score | Strategy Structure | Signal Status |\n| :--- | :--- | :--- | :---: | :--- | :--- |"
 
     output_sections = [
         "## 📊 Global Quantitative Snapshot",

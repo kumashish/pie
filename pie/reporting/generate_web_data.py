@@ -277,7 +277,8 @@ def generate_all_web_data(
             high_candidates.append(item["high_score"])
 
     if high_candidates:
-        high_path = Path(__file__).with_name("high_score_signals.json")
+        high_path = Path("state/high_score_signals.json")
+        high_path.parent.mkdir(parents=True, exist_ok=True)
         try:
             high_list = json.loads(high_path.read_text(encoding="utf-8"))
         except (FileNotFoundError, json.JSONDecodeError):
@@ -302,7 +303,9 @@ def generate_all_web_data(
     try:
         snapshot_path = Path("reports/market/snapshot.json")
         snapshot_path.parent.mkdir(parents=True, exist_ok=True)
-        snapshot_path.write_text(json.dumps(snapshot_list, indent=2), encoding="utf-8")
+        from pie.reporting.snapshot import upsert_snapshot_entry
+        for entry in snapshot_list:
+            upsert_snapshot_entry(snapshot_path, entry)
 
         from pie.reporting.readme_update import load_market_data_from_json, update_readme_snapshot
         from pie.reporting.split_market_runner import generate_market_readme
