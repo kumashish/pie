@@ -400,19 +400,32 @@ def score_all_strategies(
         "Stock touched 200 SMA support with weekly bull alignment — sell 20-delta OTM Put to collect bounce premium (TradeCraft Put).",
     )
 
-    # 15. Covered Future (Long 1x Future + Sell 1x OTM Call): Bullish Trend + Premium Yield Overlay
-    cf_score = (bullishness * 0.60) + (iv_premium * 0.30) + adx_boost + support_bonus + weekly_bull_bonus + credit_preference_bonus - earnings_penalty - bm_bull_penalty - ema200_bull_pen - ema20_bull_pen
-    raw_scores[StrategyType.COVERED_FUTURE] = (
-        (cf_score / 1.15) * confidence_mult,
-        "Bullish momentum with elevated IV favors Covered Future (Long Future + Short OTM Call) for premium yield enhancement.",
+    # 15 & 16. Futures Hybrid Strategies — strictly Indian NSE/BSE F&O only
+    # (U.S. markets have no liquid single-stock futures since OneChicago closed in 2020.)
+    sym_upper = analysis.symbol.strip().upper()
+    is_indian_fno = (
+        sym_upper.endswith(".NS")
+        or sym_upper.endswith(".BO")
+        or sym_upper.startswith("^NSE")
+        or sym_upper.startswith("^BSE")
+        or "NIFTY" in sym_upper
     )
+    if is_indian_fno:
+        cf_score = (bullishness * 0.60) + (iv_premium * 0.30) + adx_boost + support_bonus + weekly_bull_bonus + credit_preference_bonus - earnings_penalty - bm_bull_penalty - ema200_bull_pen - ema20_bull_pen
+        raw_scores[StrategyType.COVERED_FUTURE] = (
+            (cf_score / 1.15) * confidence_mult,
+            "Bullish momentum with elevated IV favors Covered Future (Long Future + Short OTM Call) for premium yield enhancement.",
+        )
 
-    # 16. Protected Future (Long 1x Future + Buy 1x OTM Protective Put): Strong Bullish + Tail-Risk Hedge
-    pf_score = (bullishness * 0.65) + (iv_discount * 0.20) + adx_boost + support_bonus + weekly_bull_bonus - earnings_penalty - bm_bull_penalty - ema200_bull_pen
-    raw_scores[StrategyType.PROTECTED_FUTURE] = (
-        (pf_score / 1.15) * confidence_mult,
-        "Strong bullish momentum favors Protected Future (Long Future + Long OTM Protective Put) for downside capital protection.",
-    )
+        pf_score = (bullishness * 0.65) + (iv_discount * 0.20) + adx_boost + support_bonus + weekly_bull_bonus - earnings_penalty - bm_bull_penalty - ema200_bull_pen
+        raw_scores[StrategyType.PROTECTED_FUTURE] = (
+            (pf_score / 1.15) * confidence_mult,
+            "Strong bullish momentum favors Protected Future (Long Future + Long OTM Protective Put) for downside capital protection.",
+        )
+    else:
+        no_ss_fut_msg = "Futures hybrid strategies apply only to Indian NSE/BSE F&O (no U.S. single-stock futures)."
+        raw_scores[StrategyType.COVERED_FUTURE] = (0.0, no_ss_fut_msg)
+        raw_scores[StrategyType.PROTECTED_FUTURE] = (0.0, no_ss_fut_msg)
 
     # 17. NIFTY Mean-Reversion Bull Put Spread (Playbook v1.4 Section 8 — Index Universe Only)
     playbook_symbols = {"^NSEI", "^NSEBANK", "NIFTY_FIN_SERVICE.NS", "NIFTY", "BANKNIFTY", "FINNIFTY"}
