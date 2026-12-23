@@ -142,6 +142,34 @@ def analyze_market(
             help="Queue alerts instead of sending immediately (or set PIE_DEFER_ALERTS=1).",
         ),
     ] = False,
+    auto_select: Annotated[
+        bool,
+        typer.Option(
+            "--auto-select",
+            help="Evaluate top candidate strategies through RiskPolicy and auto-select the best approved trade.",
+        ),
+    ] = False,
+    min_fit_score: Annotated[
+        float,
+        typer.Option(
+            "--min-fit-score",
+            help="Minimum strategy fit score (0-100) required for --auto-select (default 40.0).",
+        ),
+    ] = 40.0,
+    allowed_strategies: Annotated[
+        str | None,
+        typer.Option(
+            "--allowed-strategies",
+            help="Optional comma-separated strategy filter for --auto-select (e.g. credit_spread).",
+        ),
+    ] = None,
+    credit_watchlist: Annotated[
+        bool,
+        typer.Option(
+            "--credit-watchlist",
+            help="Display non-invasive IVR sleeve & 5-rule credit-spread overlay summary.",
+        ),
+    ] = False,
 ) -> None:
     """Fetch market data, persist/append to local CSV cache, and calculate indicators."""
     used_cached_daily = False
@@ -176,7 +204,7 @@ def analyze_market(
         if application_config is not None
         else TrendWeights().as_mapping()
     ).analyze(snapshot, results, data)
-    from pie.market.analysis import analyze_symbol_core
+    from pie.market.analysis import analyze_symbol_core, auto_select_best_trade
     from pie.providers.earnings import (
         CompositeEarningsCalendarProvider,
         StaticEarningsCalendarProvider,
@@ -194,20 +222,91 @@ def analyze_market(
         else CompositeEarningsCalendarProvider()
     )
     earnings_ev = earnings_provider.fetch_next_earnings(symbol)
-    core = analyze_symbol_core(
-        symbol,
-        snapshot,
-        data,
-        index_vix=vix,
-        index_vix_source=vix_source,
-        indicator_engine=engine,
-        weights=app_weights,
-        option_chain=live_chain,
-        earnings_event=earnings_ev,
-    )
+    if auto_select:
+        from pie.market.strategy import StrategyType as _StrategyType
+
+        parsed_allowed: frozenset[_StrategyType] | None = None
+        if allowed_strategies:
+            tokens = [t.strip().lower() for t in allowed_strategies.split(",") if t.strip()]
+            parsed_allowed = frozenset(_StrategyType(t) for t in tokens)
+        auto_res = auto_select_best_trade(
+            symbol,
+            snapshot,
+            data,
+            index_vix=vix,
+            index_vix_source=vix_source,
+            indicator_engine=engine,
+            weights=app_weights,
+            option_chain=live_chain,
+            earnings_event=earnings_ev,
+            min_fit_score=min_fit_score,
+            allowed_strategies=parsed_allowed,
+        )
+        core = auto_res.selected
+        cand_table = Table(title=f"Auto-Select Candidates — {symbol}")
+        for col in ("Strategy", "Expiry", "Fit", "Composite", "C/W", "Approved", "Reason / Breaches"):
+            cand_table.add_column(col)
+        for ev in auto_res.candidates:
+            exp_s = ev.estimated_trade.expiration.isoformat() if ev.estimated_trade else "-"
+            cw_s = (
+                f"{ev.estimated_trade.credit_to_width_ratio:.3f}"
+                if (ev.estimated_trade and ev.estimated_trade.credit_to_width_ratio is not None)
+                else "-"
+            )
+            detail = (
+                "; ".join(ev.notes) if ev.notes else "OK"
+            ) if ev.risk_check.approved else "; ".join(ev.risk_check.breaches)
+            cand_table.add_row(
+                ev.strategy.value,
+                exp_s,
+                f"{ev.fit_score:.1f}",
+                f"{ev.composite_score:.1f}",
+                cw_s,
+                "YES" if ev.risk_check.approved else "NO",
+                detail,
+            )
+        console.print(cand_table)
+        console.print(f"[bold]{auto_res.selection_reason}[/bold]")
+    else:
+        core = analyze_symbol_core(
+            symbol,
+            snapshot,
+            data,
+            index_vix=vix,
+            index_vix_source=vix_source,
+            indicator_engine=engine,
+            weights=app_weights,
+            option_chain=live_chain,
+            earnings_event=earnings_ev,
+            min_fit_score=min_fit_score,
+        )
     trend = core.trend
     recommendation = core.recommendation
     estimated_trade = core.estimated_trade
+    if credit_watchlist:
+        from pie.market.credit_overlay import evaluate_credit_spread_candidate
+
+        cs_item = evaluate_credit_spread_candidate(
+            core,
+            option_chain=live_chain,
+            earnings_event=earnings_ev,
+        )
+        console.print(f"[cyan]IVR Sleeve:[/cyan] {cs_item.sleeve.rationale}")
+        cs_cw = (
+            f"{cs_item.trade.credit_to_width_ratio:.3f}"
+            if (cs_item.trade and cs_item.trade.credit_to_width_ratio is not None)
+            else "N/A"
+        )
+        status_txt = (
+            "PASS (all 5 market rules)"
+            if cs_item.market_rules_pass
+            else f"SKIP ({'; '.join(cs_item.notes)})"
+        )
+        console.print(
+            f"[cyan]Credit Watchlist ({symbol}):[/cyan] {status_txt} | C/W={cs_cw} | "
+            f"TP50%={cs_item.tp_50_btc} | SL2x={cs_item.sl_2x_btc} | "
+            f"Review={cs_item.review_date.isoformat() if cs_item.review_date else '-'}"
+        )
     _ema20_key = next((k for k in results if k.upper() in ("EMA20", "EMA(20)")), None)
     _ema20_raw = results[_ema20_key].value if _ema20_key else None
     _ema20_val = float(_ema20_raw) if _ema20_raw is not None else None
