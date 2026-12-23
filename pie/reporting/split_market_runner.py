@@ -30,7 +30,7 @@ INDIAN_SYMBOLS = [
 ]
 
 US_SYMBOLS = [
-    "SPY", "QQQ", "IWM", "DIA", "VTI", "VOO", "XLF", "XLE", "XLK", "SOXX",
+    "SPY", "QQQ", "IWM", "DIA", "VTI", "VOO", "XLF", "XLE", "XLK", "SOXX", "IBIT",
     "NVDA", "AAPL", "MSFT", "AMZN", "GOOGL", "META", "TSLA", "AMD", "NFLX", "PLTR",
     "INTC", "COIN", "MSTR", "MARA", "RIOT", "AVGO", "ARM", "SMCI", "SOXL", "QCOM",
     "MU", "AMAT", "ORCL", "IBM", "UVXY", "JPM", "BAC", "WFC", "GS", "MS",

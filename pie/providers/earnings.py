@@ -16,7 +16,7 @@ from urllib.parse import quote
 
 import structlog
 
-from pie.market.vix import INDEX_OR_BROAD_ETF_SYMBOLS
+from pie.market.vix import INDEX_OR_BROAD_ETF_SYMBOLS, NON_EARNINGS_ETF_SYMBOLS
 from pie.providers.interfaces import Provider
 from pie.providers.yahoo import HTTPClient, YahooSessionClient
 
@@ -47,9 +47,13 @@ class EarningsEvent:
 
 
 def is_index_or_etf(symbol: str) -> bool:
-    """Return True when the symbol is a benchmark index or broad ETF with no earnings."""
+    """Return True when the symbol is an index or ETF with no corporate earnings."""
     sym = symbol.strip().upper()
-    return sym in INDEX_OR_BROAD_ETF_SYMBOLS or sym.startswith("^")
+    return (
+        sym in INDEX_OR_BROAD_ETF_SYMBOLS
+        or sym in NON_EARNINGS_ETF_SYMBOLS
+        or sym.startswith("^")
+    )
 
 
 def is_within_earnings_blackout(

@@ -231,6 +231,33 @@ INDEX_OR_BROAD_ETF_SYMBOLS = frozenset({
     "VOO",
 })
 
+# Sector, thematic, commodity, bond, and crypto ETFs: no corporate earnings
+# reports, yet still retain the realized HV30 volatility floor when priced.
+NON_EARNINGS_ETF_SYMBOLS = frozenset({
+    "XLF",
+    "XLE",
+    "XLK",
+    "XLV",
+    "XLI",
+    "XLP",
+    "XLU",
+    "XLY",
+    "XLB",
+    "XLRE",
+    "XLC",
+    "SOXX",
+    "SOXL",
+    "SMH",
+    "UVXY",
+    "IBIT",
+    "FBTC",
+    "GLD",
+    "SLV",
+    "TLT",
+    "HYG",
+    "EEM",
+})
+
 
 def calculate_realized_vix(
     data: pl.DataFrame,

@@ -7,3 +7,4 @@
   - **Daytime (Up to 4:00 PM IST)**: Run and display recommendations **only for Indian markets (NSE/BSE)** unless explicitly requested otherwise.
   - **After 4:00 PM IST**: Run and display recommendations **only for U.S. markets (NYSE/NASDAQ)** unless explicitly requested otherwise.
   - Keep Indian and U.S. market recommendations strictly separate.
+  - **Always include NIFTY 50 (`^NSEI`) status** (spot, regime, score, key indicators, active/candidate structure, and reason if blocked/not tradeable) whenever running Indian market recommendations or when reviewing Indian market status — even if it is not currently tradeable.
